@@ -303,7 +303,7 @@ td .sub{display:block;font-size:12.5px;color:var(--muted)}
         <label class="consent" for="f-consent"><input type="checkbox" id="f-consent"><span>I agree that Worli Cottage can store these IDs to meet guest-registration rules. They are kept private, used for nothing else, and deleted 6 months after check-out. <button type="button" class="linkbtn" id="privacyBtn">How we handle your data</button></span></label>
         <div class="note" id="privacyNote" hidden>
           <strong>How we handle your data</strong>
-          <span>IDs are stored encrypted and only the host can see them. Foreign nationals' details are shared with the FRRO through Form C, as Indian law requires. You can ask us to delete your data after check-out by messaging your host.</span>
+          <span>IDs are stored encrypted and only the host can see them. For guests who aren't Indian citizens, we check that each visa is valid for the dates of the stay. You can ask us to delete your data after check-out by messaging your host.</span>
         </div>
         <div class="field"><label for="f-sign">Type your full name to sign</label><input type="text" id="f-sign" autocomplete="off" placeholder="Riya Mehta"></div>
         <p class="err" id="err3" hidden></p>
@@ -358,7 +358,7 @@ td .sub{display:block;font-size:12.5px;color:var(--muted)}
     <div class="stat"><b>5</b><span>Bookings in the next 14 days</span></div>
     <div class="stat"><b>2</b><span>Checked in online</span></div>
     <div class="stat"><b>2</b><span>Waiting on the guest</span></div>
-    <div class="stat"><b>1</b><span>Form C to file</span></div>
+    <div class="stat"><b>1</b><span>Visas to check</span></div>
   </div>
 
   <div class="host-body">
@@ -447,7 +447,7 @@ td .sub{display:block;font-size:12.5px;color:var(--muted)}
           <label class="drop" id="g${i}-d1"><input type="file" accept="image/*,application/pdf" id="g${i}-f1" aria-label="Upload front of ID"><strong>Front</strong><span>Photo or PDF</span></label>
           <label class="drop" id="g${i}-d2"><input type="file" accept="image/*,application/pdf" id="g${i}-f2" aria-label="Upload back of ID"><strong>Back</strong><span>Photo or PDF</span></label>
         </div>
-        <p class="hint" id="g${i}-fx" hidden>For foreign nationals we file Form C with the FRRO within 24 hours of arrival, so we need the passport photo page and the visa page.</p>
+        <p class="hint" id="g${i}-fx" hidden>For guests who aren't Indian citizens we need the passport photo page and the visa page, so we can check the visa covers your stay.</p>
         <p class="err" id="g${i}-err" hidden></p>
       </div>`).join('');
 
@@ -551,8 +551,8 @@ td .sub{display:block;font-size:12.5px;color:var(--muted)}
   const bookings = [
     {id:'WC-2612-0174', name:'Ananya Iyer', src:'Direct', dates:'14–16 Dec', nights:2, n:2, ids:'2/2', st:['p-ok','Checked in'], phone:'+91 99671 22048', arrive:'5–7 PM',
       people:[['Ananya Iyer','Masked Aadhaar','Indian'],['Vikram Iyer','Driving licence','Indian']]},
-    {id:'WC-2612-0181', name:'Tom & Clara Becker', src:'Airbnb', dates:'16–18 Dec', nights:2, n:2, ids:'2/2', st:['p-bad','Form C due'], phone:'+49 151 2290 7713', arrive:'3–5 PM',
-      people:[['Thomas Becker','Passport and visa','German'],['Clara Becker','Passport and visa','German']], formc:true},
+    {id:'WC-2612-0181', name:'Tom & Clara Becker', src:'Airbnb', dates:'16–18 Dec', nights:2, n:2, ids:'2/2', st:['p-bad','Visa check'], phone:'+49 151 2290 7713', arrive:'3–5 PM',
+      people:[['Thomas Becker','Passport and visa','German'],['Clara Becker','Passport and visa','German']], visa:true},
     {id:'WC-2612-0187', name:'Riya Mehta', src:'Airbnb', dates:'19–22 Dec', nights:3, n:4, ids:'2/4', st:['p-wait','In progress'], phone:'+91 98200 41736', arrive:'Not given yet',
       people:[['Riya Mehta','Masked Aadhaar','Indian'],['Kabir Mehta','Passport','Indian'],['—','Not uploaded',''],['—','Not uploaded','']]},
     {id:'WC-2612-0190', name:'Sahil Kapoor', src:'Direct', dates:'23–25 Dec', nights:2, n:6, ids:'6/6', st:['p-ok','Checked in'], phone:'+91 90044 81102', arrive:'After 9 PM',
@@ -583,7 +583,7 @@ td .sub{display:block;font-size:12.5px;color:var(--muted)}
         <span class="grow"><b>${p[0]==='—'?'Guest not added':p[0]}</b><span class="sub">${p[1]}${p[2]?' · '+p[2]:''}</span></span>
         ${p[0]==='—'?'':'<button type="button" class="btn btn-line btn-sm" data-view>View</button>'}
       </div>`).join('') : '<p class="hint">The guest hasn\'t opened the check-in link yet.</p>';
-    const done = b.st[1]==='Checked in' || b.formc;
+    const done = b.st[1]==='Checked in' || b.visa;
     $('#detail').innerHTML = `
       <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
         <div><h3>${b.name}</h3><span class="hint mono">${b.id}</span></div>
@@ -596,15 +596,15 @@ td .sub{display:block;font-size:12.5px;color:var(--muted)}
         <dt>Arriving</dt><dd>${b.arrive}</dd>
         <dt>Source</dt><dd>${b.src}</dd>
       </dl>
-      ${b.formc?'<div class="note"><strong>File Form C by 17 Dec, 5 PM</strong><span>Both guests are foreign nationals. File on the FRRO portal (indianfrro.gov.in) within 24 hours of arrival.</span></div>':''}
+      ${b.visa?'<div class="note"><strong>Check visas before arrival</strong><span>Both guests are foreign nationals. Make sure each visa is valid for the full stay and the name matches the passport.</span></div>':''}
       <div style="display:flex;flex-direction:column;gap:8px"><p class="legend">IDs (${b.ids})</p><div class="ids">${people}</div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         ${done?'':'<button type="button" class="btn btn-primary btn-sm" id="remind">Send WhatsApp reminder</button>'}
-        ${b.formc?'<button type="button" class="btn btn-primary btn-sm" id="formc">Mark Form C filed</button>':''}
+        ${b.visa?'<button type="button" class="btn btn-primary btn-sm" id="visaok">Mark visas checked</button>':''}
         <button type="button" class="btn btn-line btn-sm" id="copy">Copy check-in link</button>
       </div>`;
     $('#remind')?.addEventListener('click',()=>toast(`Reminder sent to ${b.name.split(' ')[0]} (demo)`));
-    $('#formc')?.addEventListener('click',()=>{ b.formc=false; b.st=['p-ok','Checked in']; renderRows(); renderDetail(); toast('Form C marked as filed'); });
+    $('#visaok')?.addEventListener('click',()=>{ b.visa=false; b.st=['p-ok','Checked in']; renderRows(); renderDetail(); toast('Visas marked as checked'); });
     $$('#detail [data-view]').forEach(x=>x.addEventListener('click',()=>toast('Opens the ID in a private viewer (full build)')));
     $('#copy').addEventListener('click',async()=>{
       const link=`worlicottage.com/checkin/${b.id}`;
