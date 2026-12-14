@@ -219,7 +219,7 @@ td .sub{display:block;font-size:12.5px;color:var(--muted)}
   <div class="form-col wrap">
     <form class="form-inner" id="flow" novalidate>
       <ol class="steps" id="steps" aria-label="Check-in progress">
-        <li><span>Welcome</span></li><li><span>Your details</span></li><li><span>Guests &amp; IDs</span></li><li><span>House rules</span></li><li><span>Done</span></li>
+        <li><span>Welcome</span></li><li><span>Your details</span></li><li><span>Your ID</span></li><li><span>House rules</span></li><li><span>Done</span></li>
       </ol>
 
       <!-- 0 welcome -->
@@ -232,14 +232,14 @@ td .sub{display:block;font-size:12.5px;color:var(--muted)}
         <dl class="booking">
           <div><dt>Check-in</dt><dd>Sat 19 Dec</dd><dt>from 1:00 PM</dt></div>
           <div><dt>Check-out</dt><dd>Tue 22 Dec</dd><dt>by 11:00 AM</dt></div>
-          <div><dt>Guests</dt><dd>4 adults</dd><dt>3 nights</dt></div>
+          <div><dt>Guests</dt><dd>1 adult</dd><dt>3 nights</dt></div>
           <div class="full"><span><dt>Booking</dt><dd class="mono">WC-2612-0187</dd></span><span><dt>Booked via</dt><dd>Airbnb</dd></span></div>
         </dl>
         <div style="display:flex;flex-direction:column;gap:10px">
           <p class="legend">Keep these ready</p>
           <ul class="checklist">
-            <li><span class="tick">✓</span><span>A photo ID for every adult: masked Aadhaar, passport, driving licence or voter ID</span></li>
-            <li><span class="tick">✓</span><span>Passport and visa pages for anyone who is not an Indian citizen</span></li>
+            <li><span class="tick">✓</span><span>A photo ID: masked Aadhaar, passport, driving licence or voter ID</span></li>
+            <li><span class="tick">✓</span><span>Passport and visa pages if you're not an Indian citizen</span></li>
             <li><span class="tick">✓</span><span>Roughly when you'll arrive</span></li>
           </ul>
         </div>
@@ -273,15 +273,15 @@ td .sub{display:block;font-size:12.5px;color:var(--muted)}
       <section data-step="2" class="form-inner" hidden>
         <div style="display:flex;flex-direction:column;gap:8px">
           <span class="eyebrow">Step 2 of 3</span>
-          <h2 class="h2">Guests and IDs</h2>
-          <p class="lede">Local rules ask us to keep a photo ID for every adult staying. Children under 18 don't need one.</p>
+          <h2 class="h2">Your ID</h2>
+          <p class="lede">Local rules ask us to keep a photo ID on file for every guest.</p>
         </div>
         <div class="note">
           <strong>Sharing Aadhaar? Use the masked version.</strong>
           <span>It shows only the last 4 digits. Download it from the UIDAI website: myAadhaar → Download Aadhaar → tick "Masked Aadhaar".</span>
         </div>
         <div id="guestList" style="display:flex;flex-direction:column;gap:16px"></div>
-        <p class="hint">Booking is for 4 adults. If that's changed, message your host before arrival.</p>
+        <p class="hint">Booking is for 1 adult. If anyone else is joining you, message your host before arrival.</p>
       </section>
 
       <!-- 3 rules -->
@@ -419,9 +419,6 @@ td .sub{display:block;font-size:12.5px;color:var(--muted)}
   const nextLabels = ['Start check-in','Continue','Continue','Finish check-in',''];
   const guests = [
     {name:'Riya Mehta', primary:true},
-    {name:'Kabir Mehta'},
-    {name:''},
-    {name:''},
   ];
   let step = 0;
 
@@ -519,7 +516,7 @@ td .sub{display:block;font-size:12.5px;color:var(--muted)}
         if (missingName || pages<2){ ok=false; e.hidden=false; e.textContent = missingName ? 'Add this guest\'s name.' : (pages===0?'Upload both sides of the ID.':'Upload the other side too.'); }
         else e.hidden=true;
       });
-      if(!ok) toast('Some guests still need a name or ID');
+      if(!ok) toast('Add your name and both sides of your ID');
       return ok;
     }
     if (n===3){
@@ -553,8 +550,8 @@ td .sub{display:block;font-size:12.5px;color:var(--muted)}
       people:[['Ananya Iyer','Masked Aadhaar','Indian'],['Vikram Iyer','Driving licence','Indian']]},
     {id:'WC-2612-0181', name:'Tom & Clara Becker', src:'Airbnb', dates:'16–18 Dec', nights:2, n:2, ids:'2/2', st:['p-bad','Visa check'], phone:'+49 151 2290 7713', arrive:'3–5 PM',
       people:[['Thomas Becker','Passport and visa','German'],['Clara Becker','Passport and visa','German']], visa:true},
-    {id:'WC-2612-0187', name:'Riya Mehta', src:'Airbnb', dates:'19–22 Dec', nights:3, n:4, ids:'2/4', st:['p-wait','In progress'], phone:'+91 98200 41736', arrive:'Not given yet',
-      people:[['Riya Mehta','Masked Aadhaar','Indian'],['Kabir Mehta','Passport','Indian'],['—','Not uploaded',''],['—','Not uploaded','']]},
+    {id:'WC-2612-0187', name:'Riya Mehta', src:'Airbnb', dates:'19–22 Dec', nights:3, n:1, ids:'1/1', st:['p-wait','In progress'], phone:'+91 98200 41736', arrive:'Not given yet',
+      people:[['Riya Mehta','Masked Aadhaar','Indian']]},
     {id:'WC-2612-0190', name:'Sahil Kapoor', src:'Direct', dates:'23–25 Dec', nights:2, n:6, ids:'6/6', st:['p-ok','Checked in'], phone:'+91 90044 81102', arrive:'After 9 PM',
       people:[['Sahil Kapoor','Masked Aadhaar','Indian'],['Neha Kapoor','Masked Aadhaar','Indian'],['Arjun Rao','Voter ID','Indian'],['Meera Rao','Masked Aadhaar','Indian'],['Dev Shah','Passport','Indian'],['Isha Shah','Driving licence','Indian']]},
     {id:'WC-2612-0193', name:'Farhan Qureshi', src:'Airbnb', dates:'26–28 Dec', nights:2, n:3, ids:'0/3', st:['p-mute','Link sent'], phone:'+91 98330 56219', arrive:'Not given yet',
@@ -591,7 +588,7 @@ td .sub{display:block;font-size:12.5px;color:var(--muted)}
       </div>
       <dl class="dl">
         <dt>Stay</dt><dd>${b.dates} · ${b.nights} nights</dd>
-        <dt>Guests</dt><dd>${b.n} adults</dd>
+        <dt>Guests</dt><dd>${b.n} adult${b.n===1?'':'s'}</dd>
         <dt>Phone</dt><dd>${b.phone}</dd>
         <dt>Arriving</dt><dd>${b.arrive}</dd>
         <dt>Source</dt><dd>${b.src}</dd>
