@@ -6,6 +6,7 @@ import { DetailsStep } from './guest/DetailsStep'
 import { Done } from './guest/Done'
 import { FindBooking } from './guest/FindBooking'
 import { GuestsStep } from './guest/GuestsStep'
+import { Privacy } from './guest/Privacy'
 import { RulesStep } from './guest/RulesStep'
 import { SessionProvider } from './guest/session'
 import { Welcome } from './guest/Welcome'
@@ -29,6 +30,7 @@ export default function App() {
               <Route path="done" element={<Done />} />
               <Route path="*" element={null} />
             </Route>
+            <Route path="/privacy" element={<Privacy />} />
             <Route path="/host/*" element={<Suspense fallback={null}><HostApp /></Suspense>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

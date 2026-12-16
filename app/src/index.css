@@ -158,3 +158,4 @@ input:focus,select:focus,textarea:focus{border-color:var(--oxide);outline:none;b
 h1:focus,h2:focus{outline:none}
 .btn:disabled{opacity:.6;cursor:default}
 a.btn{text-decoration:none;display:inline-flex;align-items:center}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

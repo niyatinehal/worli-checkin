@@ -19,7 +19,6 @@ export function RulesStep() {
   const { session, update } = useSession()
   const [accepted, setAccepted] = useState(false)
   const [consent, setConsent] = useState(false)
-  const [privacy, setPrivacy] = useState(false)
   const [signature, setSignature] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -72,11 +71,8 @@ export function RulesStep() {
           <input type="checkbox" id="consent" checked={consent} onChange={(e) => { setConsent(e.target.checked); setError('') }} />
           <span>I agree that Worli Cottage can store these IDs to meet guest-registration rules. They are kept private, used for nothing else, and deleted 6 months after check-out.</span>
         </label>
-        <button type="button" className="linkbtn" style={{ alignSelf: 'flex-start' }} aria-expanded={privacy} aria-controls="privacy" onClick={() => setPrivacy(!privacy)}>How we handle your data</button>
-        <div className="note" id="privacy" hidden={!privacy}>
-          <strong>How we handle your data</strong>
-          <span>IDs are stored encrypted and only the host can see them. For guests who aren't Indian citizens, we check that each visa is valid for the dates of the stay. You can ask us to delete your data after check-out by messaging your host.</span>
-        </div>
+        {/* A new tab, so the ticks and signature here aren't lost. */}
+        <a className="linkbtn" style={{ alignSelf: 'flex-start' }} href="/privacy" target="_blank" rel="noopener">How we handle your data<span className="sr-only"> (opens in a new tab)</span></a>
       </div>
       <div className="field">
         <label htmlFor="signature">Type your full name to sign</label>
