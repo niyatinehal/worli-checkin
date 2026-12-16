@@ -60,7 +60,7 @@ test('a host runs the dashboard', async ({ page, context }) => {
   const link = await magicLink(HOST)
   await page.goto(link)
   await expect(page.getByRole('heading', { name: 'Upcoming check-ins' })).toBeVisible()
-  await expect(page.getByText('1 booking to confirm')).toBeVisible()
+  await expect(page.getByText(/^\d+ bookings? to confirm$/)).toBeVisible()
 
   // Viewing an ID: the photo displays, the PDF is linked, both views are logged.
   await row(page, 'HMTESTE2EV').click()

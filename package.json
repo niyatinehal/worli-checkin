@@ -1,12 +1,15 @@
 {
   "name": "worli-cottage-checkin",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "npm --prefix app run dev",
+    "demo": "tsx demo/demo.ts",
     "build": "npm --prefix app run build"
   },
   "devDependencies": {
     "supabase": "^3.6.0",
+    "tsx": "^4.23.16",
     "wrangler": "4.86.0"
   }
 }

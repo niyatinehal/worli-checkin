@@ -88,11 +88,12 @@ async function call<T>(name: string, body: unknown, token?: string): Promise<T> 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
 
 /** A complete guest check-in through the real functions, as a phone would do it. */
-export async function checkIn(code: string, lastName: string, guests: { fullName: string; foreign?: boolean }[], stay?: object) {
+export async function checkIn(code: string, lastName: string, guests: { fullName: string; foreign?: boolean }[], stay?: object,
+  options: { details?: object; file?: (side: string) => { contentType: string; body: Buffer } } = {}) {
   const { token } = await call<{ token: string }>('lookup-booking', { confirmationCode: code, lastName })
   await call('save-details', {
-    fullName: guests[0].fullName, phone: '+919000000001', email: 'guest@example.com', homeAddress: '1 Test Street',
-    arrivalWindow: '5–7 PM', purpose: 'Holiday', comingFrom: '', stay,
+    fullName: guests[0].fullName, phone: '+910000000001', email: 'guest@example.com', homeAddress: '1 Test Street',
+    arrivalWindow: '5–7 PM', purpose: 'Holiday', comingFrom: '', stay, ...options.details,
   }, token)
   const saved = await call<{ guests: { id: string }[] }>('save-guests', {
     guests: guests.map((g) => g.foreign
@@ -102,11 +103,11 @@ export async function checkIn(code: string, lastName: string, guests: { fullName
   for (const [i, g] of guests.entries()) {
     for (const side of g.foreign ? ['passport_page', 'visa_page'] : ['front', 'back']) {
       const pdf = side === 'visa_page'
-      const contentType = pdf ? 'application/pdf' : 'image/png'
+      const { contentType, body } = options.file?.(side) ?? (pdf ? { contentType: 'application/pdf', body: Buffer.from('%PDF-1.4 fake') } : { contentType: 'image/png', body: PNG })
       const { documentId, uploadUrl } = await call<{ documentId: string; uploadUrl: string }>('create-upload-url',
         { guestId: saved.guests[i].id, side, contentType, size: 100 }, token)
       const { pathname, search } = new URL(uploadUrl)
-      const put = await fetch(SUPABASE_URL + pathname + search, { method: 'PUT', headers: { 'Content-Type': contentType }, body: pdf ? '%PDF-1.4 fake' : PNG })
+      const put = await fetch(SUPABASE_URL + pathname + search, { method: 'PUT', headers: { 'Content-Type': contentType }, body })
       if (!put.ok) throw new Error(`upload: ${put.status}`)
       await call('create-upload-url', { confirmDocumentId: documentId }, token)
     }
