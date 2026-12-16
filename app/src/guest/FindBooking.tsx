@@ -1,0 +1,69 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { useLocation, useNavigate } from 'react-router'
+import { Field } from '../components/Field'
+import { callFunction, messageOf, withRetry } from '../lib/api'
+import { emptyDetails, useStore, type Booking } from './session'
+import { Shell } from './Shell'
+
+export function FindBooking() {
+  const { session, set } = useStore()
+  const navigate = useNavigate()
+  const notice = (useLocation().state as { message?: string } | null)?.message
+  const [code, setCode] = useState(session?.booking.confirmationCode ?? '')
+  const [lastName, setLastName] = useState('')
+  const [errors, setErrors] = useState<{ code?: string; lastName?: string; form?: string }>({})
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    document.title = 'Find your booking · Worli Cottage'
+  }, [])
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    const confirmationCode = code.replace(/\s/g, '').toUpperCase()
+    const found: typeof errors = {}
+    if (!/^[A-Z0-9-]{4,20}$/.test(confirmationCode)) found.code = 'Enter the code from your booking, e.g. HMABC12345.'
+    if (!lastName.trim()) found.lastName = 'Enter your last name.'
+    setErrors(found)
+    if (found.code || found.lastName) {
+      document.getElementById(found.code ? 'code' : 'last-name')?.focus()
+      return
+    }
+    setBusy(true)
+    try {
+      const { token, booking } = await withRetry(() =>
+        callFunction<{ token: string | null; booking: Booking }>('lookup-booking', { confirmationCode, lastName }))
+      // Same booking again, say after the session expired: keep what was typed.
+      const resume = session && !booking.submitted && session.booking.confirmationCode === confirmationCode
+      set(resume
+        ? { ...session, token, booking: { ...booking, adults: booking.adults ?? session.booking.adults } }
+        : { token, booking, details: emptyDetails, guests: [], reached: 0 })
+      navigate(booking.submitted ? '/checkin/done' : '/checkin/welcome')
+    } catch (err) {
+      setErrors({ form: messageOf(err) })
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Shell photo={0}>
+      <div className="stack">
+        <span className="eyebrow">Online check-in</span>
+        <h1 className="h1">Find your booking</h1>
+        <p className="lede">Check in now so you can walk straight in when you arrive. It takes about 3 minutes.</p>
+      </div>
+      {notice && <div className="note" role="status"><span>{notice}</span></div>}
+      <form onSubmit={submit} noValidate>
+        <Field id="code" label="Confirmation code" error={errors.code} hint="On Airbnb, open Trips and choose your stay to see it. It starts with HM.">
+          <input type="text" className="mono" value={code} onChange={(e) => setCode(e.target.value)} placeholder="HMABC12345"
+            autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} maxLength={24} />
+        </Field>
+        <Field id="last-name" label="Last name" error={errors.lastName} hint="Of the person who made the booking.">
+          <input type="text" value={lastName} onChange={(e) => setLastName(e.target.value)} autoComplete="family-name" maxLength={80} />
+        </Field>
+        {errors.form && <p className="err" role="alert">{errors.form}</p>}
+        <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Looking…' : 'Find my booking'}</button>
+      </form>
+    </Shell>
+  )
+}
