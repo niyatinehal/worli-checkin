@@ -449,6 +449,17 @@
     }
   },
 
+  // Callers carry a guest token, a host session or the cron secret, not a legacy
+  // JWT key, so each function checks access itself.
+  "functions": {
+    "lookup-booking": { "verify_jwt": false },
+    "save-details": { "verify_jwt": false },
+    "save-guests": { "verify_jwt": false },
+    "create-upload-url": { "verify_jwt": false },
+    "submit-checkin": { "verify_jwt": false },
+    "get-id-url": { "verify_jwt": false },
+    "purge-expired-ids": { "verify_jwt": false }
+  },
   "edge_runtime": {
     "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.
