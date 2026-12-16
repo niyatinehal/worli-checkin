@@ -192,7 +192,7 @@ function Details({ booking: b, onEdit, onView, act }: {
         ? <a className={`btn btn-sm ${b.status === 'unmatched' ? 'btn-line' : 'btn-primary'}`} href={reminder} target="_blank" rel="noopener noreferrer">Send WhatsApp reminder</a>
         : <span className="hint">Add a phone number to send a WhatsApp reminder.</span>)}
       {b.status !== 'unmatched' && <button type="button" className="btn btn-line btn-sm" onClick={onEdit}>Edit booking</button>}
-      <CopyButton text={checkinLink()} label="Copy check-in link" />
+      <CopyButton text={checkinLink(b.confirmation_code)} label="Copy check-in link" />
       {submitted && <button type="button" className="btn btn-line btn-sm" onClick={reopen}>Let guest redo check-in</button>}
     </div>
   </>
@@ -207,13 +207,11 @@ function CopyButton({ text, label }: { text: string; label: string }) {
 function GuestMessage() {
   const text = `Thanks for booking Worli Cottage 👋 Please check in online before you arrive. It takes 3 minutes and you'll need a photo ID for each adult.
 
-${checkinLink()}
-
-You'll be asked for your Airbnb confirmation code and last name.`
+${checkinLink('[Confirmation code]')}`
   return (
     <section className="stack">
       <div className="stack-sm"><h2 className="h2">The message guests get</h2>
-        <p className="hint">Paste this into a scheduled message on Airbnb. This app doesn't send it for you.</p></div>
+        <p className="hint">Paste this into a scheduled message on Airbnb, then replace [Confirmation code] with Airbnb's own confirmation code placeholder. Airbnb fills it in for each guest.</p></div>
       <div className="wa"><div className="bubble" style={{ whiteSpace: 'pre-line' }}>{text}</div></div>
       <div><CopyButton text={text} label="Copy message" /></div>
     </section>

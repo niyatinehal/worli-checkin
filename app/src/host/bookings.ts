@@ -71,7 +71,8 @@ export function cleanPhone(text: string): string | null {
   return full.length >= 8 && full.length <= 15 ? `+${full}` : null
 }
 
-export const checkinLink = () => import.meta.env.VITE_SITE_URL
+/** With a code, the guest only has to enter their last name. */
+export const checkinLink = (code: string) => `${import.meta.env.VITE_SITE_URL}/?code=${code}`
 
 export function reminderLink(b: HostBooking): string | null {
   const phone = phoneOf(b)
@@ -81,7 +82,6 @@ export function reminderLink(b: HostBooking): string | null {
 
 Please check in online before you arrive. It takes 3 minutes and you'll need a photo ID for each adult.
 
-${checkinLink()}
-Your booking code: ${b.confirmation_code}`
+${checkinLink(b.confirmation_code)}`
   return `https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`
 }

@@ -180,6 +180,17 @@ test('a booking the host has not added yet', async ({ page }) => {
   await expect(page.getByRole('heading', { name: "You're checked in" })).toBeVisible()
 })
 
+test('the link in the Airbnb message fills in the code', async ({ page }) => {
+  // If the host forgot to swap in the placeholder, the box is just empty.
+  await page.goto('/?code=[Confirmation code]')
+  await expect(page.getByLabel('Confirmation code')).toHaveValue('')
+  await page.goto('/?code=HMTESTE2E3')
+  await expect(page.getByLabel('Confirmation code')).toHaveValue('HMTESTE2E3')
+  await page.getByLabel('Last name').fill('Guest')
+  await page.getByRole('button', { name: 'Find my booking' }).click()
+  await expect(page.getByText('1 adult')).toBeVisible()
+})
+
 test('wrong name, skipping ahead, and an expired session', async ({ page }) => {
   await page.goto('/checkin/rules')
   await expect(page.getByRole('heading', { name: 'Find your booking' })).toBeVisible()

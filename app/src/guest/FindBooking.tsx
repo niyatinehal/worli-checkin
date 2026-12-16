@@ -5,11 +5,21 @@ import { callFunction, messageOf, withRetry } from '../lib/api'
 import { emptyDetails, useStore, type Booking } from './session'
 import { Shell } from './Shell'
 
+const CODE = /^[A-Z0-9-]{4,20}$/
+
+/** The Airbnb message links to /?code=HM..., so guests needn't type it. */
+function codeFromLink(search: string): string {
+  const code = (new URLSearchParams(search).get('code') ?? '').replace(/\s/g, '').toUpperCase()
+  return CODE.test(code) ? code : ''
+}
+
 export function FindBooking() {
   const { session, set } = useStore()
   const navigate = useNavigate()
-  const notice = (useLocation().state as { message?: string } | null)?.message
-  const [code, setCode] = useState(session?.booking.confirmationCode ?? '')
+  const location = useLocation()
+  const notice = (location.state as { message?: string } | null)?.message
+  const linkCode = codeFromLink(location.search)
+  const [code, setCode] = useState(linkCode || (session?.booking.confirmationCode ?? ''))
   const [lastName, setLastName] = useState('')
   const [errors, setErrors] = useState<{ code?: string; lastName?: string; form?: string }>({})
   const [busy, setBusy] = useState(false)
@@ -22,7 +32,7 @@ export function FindBooking() {
     e.preventDefault()
     const confirmationCode = code.replace(/\s/g, '').toUpperCase()
     const found: typeof errors = {}
-    if (!/^[A-Z0-9-]{4,20}$/.test(confirmationCode)) found.code = 'Enter the code from your booking, e.g. HMABC12345.'
+    if (!CODE.test(confirmationCode)) found.code = 'Enter the code from your booking, e.g. HMABC12345.'
     if (!lastName.trim()) found.lastName = 'Enter your last name.'
     setErrors(found)
     if (found.code || found.lastName) {
@@ -54,7 +64,7 @@ export function FindBooking() {
       </div>
       {notice && <div className="note" role="status"><span>{notice}</span></div>}
       <form onSubmit={submit} noValidate>
-        <Field id="code" label="Confirmation code" error={errors.code} hint="On Airbnb, open Trips and choose your stay to see it. It starts with HM.">
+        <Field id="code" label="Confirmation code" error={errors.code} hint={linkCode && code === linkCode ? 'Filled in from your link.' : 'On Airbnb, open Trips and choose your stay to see it. It starts with HM.'}>
           <input type="text" className="mono" value={code} onChange={(e) => setCode(e.target.value)} placeholder="HMABC12345"
             autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} maxLength={24} />
         </Field>

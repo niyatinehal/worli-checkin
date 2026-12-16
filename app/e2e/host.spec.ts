@@ -112,9 +112,9 @@ test('a host runs the dashboard', async ({ page, context }) => {
   await expect(details(page).getByRole('heading', { name: 'Kapoor' })).toBeVisible()
   const reminder = new URL((await details(page).getByRole('link', { name: 'Send WhatsApp reminder' }).getAttribute('href'))!)
   expect(reminder.origin + reminder.pathname).toBe('https://wa.me/919800000002')
-  expect(reminder.searchParams.get('text')).toContain('https://checkin.worlicottage.com\nYour booking code: HMTESTE2EN')
+  expect(reminder.searchParams.get('text')).toContain('https://checkin.worlicottage.com/?code=HMTESTE2EN')
   await details(page).getByRole('button', { name: 'Copy check-in link' }).click()
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('https://checkin.worlicottage.com')
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('https://checkin.worlicottage.com/?code=HMTESTE2EN')
 
   // A guest who started first, then gets added by the host, is merged rather than duplicated.
   await checkIn('HMTESTE2EM', 'Shah', [{ fullName: 'Isha Shah' }], { checkIn: day(12), checkOut: day(13), adults: 1 })
