@@ -23,6 +23,8 @@ Work **phase by phase**. At the end of each phase: run the checks listed, summar
 - **HEIC:** browsers that can't decode it upload the original, so the host's ID viewer (Phase 4) needs a download fallback.
 - **Dashboard extras beyond the spec:** edit a booking, see past stays, and "Let guest redo check-in" (needed because submitted check-ins are locked). `bookings.contact_phone` holds the host's number for a guest.
 - **Check-in link carries the code:** `/?code=HM...` fills in the confirmation code; the last name is still required. The Airbnb message uses Airbnb's confirmation-code placeholder in the link.
+- **Airbnb email import (decided 2026-12-17):** a script in the Worli Cottage Gmail (`/gmail`) sends booking details to `import-booking`, so name, dates and guest count come from Airbnb. Built on made-up samples; check with `preview` on real emails first. Guests only give dates and adults for a code that hasn't been imported or added.
+- **Airbnb policy (reservations from 2026-11-20, help article 4169):** hosts may not collect contact details or keep ID copies, or require registration on another site, unless the law requires it and the listing's additional rules say so. Do not send the link to real Airbnb guests until the legal position is confirmed.
 - **Hosts are invite-only:** public sign-up is off. A host needs a row in `auth.users` and a matching row in `hosts`.
 - **Sign-in email:** Supabase's built-in sender is for testing only. Set up custom SMTP before launch (Phase 6).
 - **Tests:** browser tests run on the local Supabase (`DOCKER_HOST=unix:///var/run/docker.sock npx supabase start`, ports 553xx), never the live project. If the start fails on a missing `postgrest` image, delete `supabase/.temp/rest-version`.
