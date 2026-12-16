@@ -28,9 +28,10 @@ begin
       raise exception 'anon has a grant on %', t; end if;
   end loop;
 
-  -- Helper functions are for the server only.
+  -- Helper functions are for the server only, bar the three the dashboard calls.
   select string_agg(p.proname, ', ') into off from pg_proc p where p.pronamespace = 'public'::regnamespace
-    and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'));
+    and (has_function_privilege('anon', p.oid, 'execute') or (has_function_privilege('authenticated', p.oid, 'execute')
+      and p.proname not in ('save_booking', 'mark_visas_checked', 'reopen_checkin')));
   if off is not null then raise exception 'callable from a browser: %', off; end if;
 
   foreach who in array array['anon','stranger','host'] loop
@@ -64,6 +65,17 @@ begin
     exception when insufficient_privilege then blocked := true; end;
     if blocked <> (who <> 'host') then raise exception '% booking insert wrong', who; end if;
 
+    -- The dashboard's functions obey the same rules.
+    blocked := false;
+    begin perform public.save_booking('00000000-0000-4000-8000-000000000003', 'Demo', '2030-01-01', '2030-01-02', 1, 'direct', null);
+    exception when insufficient_privilege or no_data_found then blocked := true; end;
+    if blocked <> (who <> 'host') then raise exception '% save_booking wrong', who; end if;
+    blocked := false;
+    begin perform public.reopen_checkin('00000000-0000-4000-8000-000000000001');
+    exception when insufficient_privilege then blocked := true; end;
+    if blocked <> (who <> 'host') then raise exception '% reopen_checkin wrong', who; end if;
+    if who <> 'anon' then perform public.mark_visas_checked('00000000-0000-4000-8000-000000000002'); end if;
+
     -- Nobody signed in can promote themselves to host.
     blocked := false;
     begin insert into public.hosts (id, name, email) values ('00000000-0000-4000-9000-000000000002', 'X', 'x@example.com');
@@ -77,6 +89,10 @@ begin
 
     reset role;
   end loop;
+
+  -- The stranger's call did nothing; only the host's counted.
+  if (select checked_by from public.visa_checks where booking_id = '00000000-0000-4000-8000-000000000002')
+    is distinct from '00000000-0000-4000-9000-000000000001' then raise exception 'visa check credited wrongly'; end if;
 
   -- Retention date is right, and follows a changed check-out.
   update public.bookings set check_in = '2030-08-29', check_out = '2030-08-31' where confirmation_code = 'HMTEST0001';
