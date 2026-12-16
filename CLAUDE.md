@@ -17,6 +17,10 @@ Work **phase by phase**. At the end of each phase: run the checks listed, summar
 - **Submitted check-ins are locked** for the guest. Changes go through the host.
 - **Uploads take two calls** to `create-upload-url`: get the URL, then `confirmDocumentId` once the file is up.
 - **Function auth:** `verify_jwt` is off because the new API keys aren't JWTs; each function checks access itself. `CRON_SECRET` protects `purge-expired-ids`. Supabase injects the server key, so `SERVICE_ROLE_KEY` need not be set.
+- **Retention (decided 2026-12-16):** 6 months after check-out, everything about the guests goes: ID files, contact details, names, stay dates and consents. Phase 5 must extend `scrub_expired_personal_data`, which so far keeps names, dates and consents.
+- **Guest copy differs from the prototype** where it promised automatic WhatsApp messages, since there is no WhatsApp API. Foreign guests are also asked for their passport country.
+- `save-guests` accepts blank names as drafts so IDs can upload first; `submit-checkin` still requires every name.
+- **HEIC:** browsers that can't decode it upload the original, so the host's ID viewer (Phase 4) needs a download fallback.
 - **Phase 4 must handle** a host adding a code that already exists as `unmatched`, and let the host correct the last name on an unmatched booking.
 
 ---
