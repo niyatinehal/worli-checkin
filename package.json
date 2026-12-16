@@ -1,0 +1,12 @@
+{
+  "name": "worli-cottage-checkin",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix app run dev",
+    "build": "npm --prefix app run build"
+  },
+  "devDependencies": {
+    "supabase": "^3.6.0",
+    "wrangler": "4.86.0"
+  }
+}
