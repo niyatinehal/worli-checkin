@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { ToastProvider } from './components/Toast'
 import { CheckinLayout } from './guest/CheckinLayout'
@@ -8,6 +9,9 @@ import { GuestsStep } from './guest/GuestsStep'
 import { RulesStep } from './guest/RulesStep'
 import { SessionProvider } from './guest/session'
 import { Welcome } from './guest/Welcome'
+
+// Separate download, so guests don't fetch the host dashboard.
+const HostApp = lazy(() => import('./host/HostApp'))
 
 export default function App() {
   return (
@@ -25,6 +29,7 @@ export default function App() {
               <Route path="done" element={<Done />} />
               <Route path="*" element={null} />
             </Route>
+            <Route path="/host/*" element={<Suspense fallback={null}><HostApp /></Suspense>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </SessionProvider>

@@ -50,3 +50,12 @@ export async function withRetry<T>(run: () => Promise<T>, tries = 3): Promise<T>
     }
   }
 }
+
+/**
+ * Storage links built inside a function use the server's own address for the
+ * project. That is an internal one when running locally, so always use ours.
+ */
+export function storageUrl(url: string): string {
+  const { pathname, search } = new URL(url)
+  return new URL(pathname + search, import.meta.env.VITE_SUPABASE_URL).href
+}

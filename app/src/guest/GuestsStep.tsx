@@ -1,19 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { Field } from '../components/Field'
 import { useToast } from '../components/Toast'
+import { idTypes, sideLabel } from '../lib/idTypes'
 import { Actions, useApiErrors, useGoTo } from './CheckinLayout'
 import { sidesFor, useSession, type Guest, type Nationality, type Side, type Upload } from './session'
 import { useUploads } from './useUploads'
-
-const idTypes: Record<Nationality, [string, string][]> = {
-  indian: [['masked_aadhaar', 'Masked Aadhaar'], ['passport', 'Passport'], ['driving_licence', 'Driving licence'], ['voter_id', 'Voter ID']],
-  foreign: [['passport_visa', 'Passport and visa'], ['oci_passport', 'OCI card and passport']],
-}
-
-function sideLabel(side: Side, docType: string): string {
-  if (side === 'visa_page') return docType === 'oci_passport' ? 'OCI card' : 'Visa page'
-  return { front: 'Front', back: 'Back', passport_page: 'Passport page' }[side]
-}
 
 const countDone = (g: Guest) => sidesFor(g.nationality).filter((s) => g.uploads[s]?.status === 'done').length
 

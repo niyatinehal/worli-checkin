@@ -1,5 +1,5 @@
 import { useCallback, useRef } from 'react'
-import { ApiError, callFunction, messageOf, withRetry } from '../lib/api'
+import { ApiError, callFunction, messageOf, storageUrl, withRetry } from '../lib/api'
 import { prepareFile, putFile } from '../lib/files'
 import { useApiErrors } from './CheckinLayout'
 import { useSession, type Guest, type Side, type Upload } from './session'
@@ -64,7 +64,7 @@ export function useUploads() {
         const { documentId, uploadUrl } = await callFunction<{ documentId: string; uploadUrl: string }>('create-upload-url', {
           guestId: guests[i].id, side, contentType: ready.contentType, size: ready.blob.size,
         }, token)
-        await putFile(uploadUrl, ready, (progress) => patch({ progress }))
+        await putFile(storageUrl(uploadUrl), ready, (progress) => patch({ progress }))
         if (isCurrent()) await callFunction('create-upload-url', { confirmDocumentId: documentId }, token)
       })
       patch({ status: 'done', progress: 100 })
