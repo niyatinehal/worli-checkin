@@ -1,14 +1,8 @@
 import { z } from '../_shared/deps.ts'
 import { HttpError, must, serve } from '../_shared/http.ts'
-import { BUCKET, db, removeDocuments, todayIST } from '../_shared/server.ts'
+import { BUCKET, db, removeDocuments, sameSecret, todayIST } from '../_shared/server.ts'
 
 const BATCH = 200
-
-async function sameSecret(a: string, b: string): Promise<boolean> {
-  const digest = async (s: string) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))
-  const [x, y] = await Promise.all([digest(a), digest(b)])
-  return x.reduce((diff, byte, i) => diff | (byte ^ y[i]), 0) === 0
-}
 
 serve(z.object({}), async (_body, req) => {
   const secret = Deno.env.get('CRON_SECRET')

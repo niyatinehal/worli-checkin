@@ -3,17 +3,18 @@
 begin;
 
 insert into auth.users (id, email) values
-  ('00000000-0000-4000-9000-000000000001', 'host@example.com'),
-  ('00000000-0000-4000-9000-000000000002', 'stranger@example.com');
+  ('00000000-0000-4000-9000-000000000001', 'rls-host@example.com'),
+  ('00000000-0000-4000-9000-000000000002', 'rls-stranger@example.com');
 insert into public.hosts (id, name, email, role)
-values ('00000000-0000-4000-9000-000000000001', 'Test Host', 'host@example.com', 'owner');
+values ('00000000-0000-4000-9000-000000000001', 'Test Host', 'rls-host@example.com', 'owner');
 insert into storage.objects (bucket_id, name) values ('guest-ids', 'test/secret.jpg');
 
 do $$
 declare
   t text; n int; who text; blocked boolean; off text;
-  tables text[] := array['hosts','bookings','guests','id_documents','consents','visa_checks','access_log','rate_limits'];
+  tables text[] := array['hosts','bookings','guests','id_documents','consents','visa_checks','access_log','rate_limits','import_problems'];
 begin
+  insert into public.import_problems (message_id, subject, reason, received_at) values ('rls-test', 's', 'r', now());
   -- The fixtures exist, so the zero counts below mean "hidden", not "empty".
   if (select count(*) from public.bookings where confirmation_code like 'HMTEST%') < 3 then raise exception 'seed missing'; end if;
 

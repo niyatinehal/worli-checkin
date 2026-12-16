@@ -9,6 +9,12 @@ const schema = z.object({
 
 const fold = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').trim().replace(/\s+/g, ' ').toLowerCase()
 
+/** "Mehta" also matches "Kumari Mehta", either way round: Airbnb's split of a name can differ from the guest's. */
+function sameLastName(a: string, b: string): boolean {
+  const [x, y] = [fold(a), fold(b)]
+  return x === y || x.endsWith(` ${y}`) || y.endsWith(` ${x}`)
+}
+
 serve(schema, async ({ confirmationCode, lastName }, req) => {
   const ip = clientIp(req)
   await rateLimit(['lookup', ip, confirmationCode], 10)
@@ -20,9 +26,10 @@ serve(schema, async ({ confirmationCode, lastName }, req) => {
     .eq('confirmation_code', confirmationCode).maybeSingle())
 
   if (booking) {
-    if (fold(booking.lead_last_name) !== fold(lastName)) {
+    if (!sameLastName(booking.lead_last_name, lastName)) {
       throw new HttpError(404, 'no_match', "We couldn't match those details. Check the code and last name.")
     }
+    if (booking.status === 'cancelled') throw new HttpError(410, 'cancelled', 'This booking has been cancelled.')
     if (booking.check_out && booking.check_out < todayIST()) {
       throw new HttpError(410, 'stay_ended', 'This stay has already ended.')
     }

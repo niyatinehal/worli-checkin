@@ -83,6 +83,7 @@ export async function guestBooking(req: Request, action: string): Promise<Bookin
     .select('id, status, check_in, check_out, adults, arrival_window, consents(id)').eq('id', bookingId).maybeSingle())
   if (!booking) throw new HttpError(401, 'session_expired', 'Find your booking again to continue.')
   const { consents, ...rest } = booking
+  if (rest.status === 'cancelled') throw new HttpError(410, 'cancelled', 'This booking has been cancelled.')
   if (isSubmitted(rest.status, consents)) {
     throw new HttpError(409, 'already_checked_in', 'This check-in is already complete. Message your host to change anything.')
   }
@@ -93,6 +94,15 @@ export async function guestBooking(req: Request, action: string): Promise<Bookin
 export function isSubmitted(status: string, consents: unknown): boolean {
   const signed = Array.isArray(consents) ? consents.length > 0 : consents != null
   return signed || status === 'checked_in' || status === 'visa_check'
+}
+
+// ---- automated callers -----------------------------------------------------
+
+/** Compares without giving away, by timing, how much matched. */
+export async function sameSecret(a: string, b: string): Promise<boolean> {
+  const digest = async (s: string) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))
+  const [x, y] = await Promise.all([digest(a), digest(b)])
+  return x.reduce((diff, byte, i) => diff | (byte ^ y[i]), 0) === 0
 }
 
 // ---- host session ----------------------------------------------------------
