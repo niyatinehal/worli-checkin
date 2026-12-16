@@ -2,7 +2,8 @@ import { z } from '../_shared/deps.ts'
 import { HttpError, must, serve } from '../_shared/http.ts'
 import { db, FOREIGN_IDS, guestBooking, INDIAN_IDS, removeDocuments } from '../_shared/server.ts'
 
-const common = { id: z.uuid().optional(), fullName: z.string().trim().min(1, "Add this guest's name.").max(120) }
+// A blank name is allowed here so IDs can upload first; submit-checkin requires it.
+const common = { id: z.uuid().optional(), fullName: z.string().trim().max(120) }
 const guest = z.discriminatedUnion('nationality', [
   z.object({ ...common, nationality: z.literal('indian'), docType: z.enum(INDIAN_IDS) }),
   z.object({ ...common, nationality: z.literal('foreign'), docType: z.enum(FOREIGN_IDS), country: z.string().trim().max(80).optional() }),
