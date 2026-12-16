@@ -7,6 +7,14 @@ Work **phase by phase**. At the end of each phase: run the checks listed, summar
 
 ---
 
+## 0. Decisions since this spec was written (these override the text below)
+
+- **No Form C** (decided 2026-12-16). Wherever the spec says Form C, use a visa check instead: table `visa_checks` (`booking_id`, `checked_at`, `checked_by`) replaces `form_c`, status `visa_check` replaces `formc_due` / `formc_filed`, and the host action is "Mark visas checked", which sets the booking to `checked_in`. Take the visa wording from `reference/prototype-visa-check.html`; take everything else, including multiple guests per booking, from `reference/prototype.html`.
+- **API keys:** use Supabase's new publishable and secret keys; the legacy `anon` / `service_role` keys are being retired in early 2027. Env variable names stay as in section 6.
+- `guests.doc_type` stores the chosen ID type before any upload.
+
+---
+
 ## 1. Stack (fixed – do not substitute)
 
 | Layer | Choice |
