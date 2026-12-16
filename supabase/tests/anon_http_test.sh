@@ -11,7 +11,7 @@ try() { # label, curl args...
   out=$(curl -s -w $'\n%{http_code}' "${H[@]}" "$@"); code=${out##*$'\n'}; body=${out%$'\n'*}
   if [[ $code == 2* && $body != "[]" ]]; then echo "FAIL $label: $code $body"; fail=1; else echo "ok   $label: $code ${body:0:110}"; fi
 }
-for t in hosts bookings guests id_documents consents visa_checks access_log; do try "read $t" "$U/rest/v1/$t?select=*"; done
+for t in hosts bookings guests id_documents consents visa_checks access_log rate_limits; do try "read $t" "$U/rest/v1/$t?select=*"; done
 try "add booking" -X POST "$U/rest/v1/bookings" -H 'Content-Type: application/json' -d '{"confirmation_code":"HMTESTANON","lead_last_name":"X"}'
 try "list files" -X POST "$U/storage/v1/object/list/guest-ids" -H 'Content-Type: application/json' -d '{"prefix":""}'
 try "public file URL" "$U/storage/v1/object/public/guest-ids/x.jpg"

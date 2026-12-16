@@ -12,6 +12,12 @@ Work **phase by phase**. At the end of each phase: run the checks listed, summar
 - **No Form C** (decided 2026-12-16). Wherever the spec says Form C, use a visa check instead: table `visa_checks` (`booking_id`, `checked_at`, `checked_by`) replaces `form_c`, status `visa_check` replaces `formc_due` / `formc_filed`, and the host action is "Mark visas checked", which sets the booking to `checked_in`. Take the visa wording from `reference/prototype-visa-check.html`; take everything else, including multiple guests per booking, from `reference/prototype.html`.
 - **API keys:** use Supabase's new publishable and secret keys; the legacy `anon` / `service_role` keys are being retired in early 2027. Env variable names stay as in section 6.
 - `guests.doc_type` stores the chosen ID type before any upload.
+- **Wrong last name on a known code** returns "We couldn't match those details"; only a new code creates an `unmatched` booking.
+- **Unmatched bookings stay `unmatched` after the guest submits.** A `consents` row means the guest has finished. The host's "Confirm" must then set `visa_check` (an open `visa_checks` row exists), `checked_in` (submitted) or `in_progress`.
+- **Submitted check-ins are locked** for the guest. Changes go through the host.
+- **Uploads take two calls** to `create-upload-url`: get the URL, then `confirmDocumentId` once the file is up.
+- **Function auth:** `verify_jwt` is off because the new API keys aren't JWTs; each function checks access itself. `CRON_SECRET` protects `purge-expired-ids`. Supabase injects the server key, so `SERVICE_ROLE_KEY` need not be set.
+- **Phase 4 must handle** a host adding a code that already exists as `unmatched`, and let the host correct the last name on an unmatched booking.
 
 ---
 

@@ -12,7 +12,7 @@ insert into storage.objects (bucket_id, name) values ('guest-ids', 'test/secret.
 do $$
 declare
   t text; n int; who text; blocked boolean; off text;
-  tables text[] := array['hosts','bookings','guests','id_documents','consents','visa_checks','access_log'];
+  tables text[] := array['hosts','bookings','guests','id_documents','consents','visa_checks','access_log','rate_limits'];
 begin
   -- The fixtures exist, so the zero counts below mean "hidden", not "empty".
   if (select count(*) from public.bookings where confirmation_code like 'HMTEST%') < 3 then raise exception 'seed missing'; end if;
@@ -28,6 +28,11 @@ begin
       raise exception 'anon has a grant on %', t; end if;
   end loop;
 
+  -- Helper functions are for the server only.
+  select string_agg(p.proname, ', ') into off from pg_proc p where p.pronamespace = 'public'::regnamespace
+    and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'));
+  if off is not null then raise exception 'callable from a browser: %', off; end if;
+
   foreach who in array array['anon','stranger','host'] loop
     perform set_config('request.jwt.claims', case who
       when 'anon' then '{"role":"anon"}'
@@ -41,8 +46,8 @@ begin
       exception when insufficient_privilege then blocked := true; end;
       if who = 'anon' and not blocked then raise exception 'anon can query %', t; end if;
       if who = 'stranger' and n > 0 then raise exception 'non-host sees % rows in %', n, t; end if;
-      if t = 'access_log' and not blocked then raise exception '% can query access_log', who; end if;
-      if who = 'host' and t <> 'access_log' and n = 0 then raise exception 'host cannot read %', t; end if;
+      if t in ('access_log','rate_limits') and not blocked then raise exception '% can query %', who, t; end if;
+      if who = 'host' and t not in ('access_log','rate_limits') and n = 0 then raise exception 'host cannot read %', t; end if;
     end loop;
 
     select count(*) into n from storage.objects where bucket_id = 'guest-ids';
