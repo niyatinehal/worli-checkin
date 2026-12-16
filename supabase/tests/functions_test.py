@@ -157,12 +157,12 @@ try:
     check('bad: no secret', call('purge-expired-ids', {}), 401, 'unauthorized')
     check('bad: wrong secret', call('purge-expired-ids', {}, None, '-H', 'x-cron-secret: nope'), 401, 'unauthorized')
     sql("update public.bookings set check_in = current_date - 202, check_out = current_date - 200 where confirmation_code = 'HMTESTFN01'; select 1 as ok;")
-    check('good: stay ended over 6 months ago', call('purge-expired-ids', {}, None, *cron), 200, ok=lambda b: b['filesDeleted'] >= 4 and b['guestsScrubbed'] == 1)
+    check('good: stay ended over 6 months ago', call('purge-expired-ids', {}, None, *cron), 200, ok=lambda b: b['filesDeleted'] >= 4 and b['bookingsDeleted'] == 1)
     check('host can no longer open the ID', call('get-id-url', {'documentId': doc}, host), 404, 'not_found')
     r = sql("""select (select count(*) from storage.objects where bucket_id='guest-ids') files_left,
-      (select count(*) from public.guests g join public.bookings b on b.id=g.booking_id where b.confirmation_code='HMTESTFN01' and (phone is not null or email is not null or home_address is not null)) contacts_left,
+      (select count(*) from public.bookings where confirmation_code='HMTESTFN01') + (select count(*) from public.guests where full_name='Foreign Tester') records_left,
       (select count(*) from public.id_documents d join public.guests g on g.id=d.guest_id where g.booking_id='00000000-0000-4000-8000-000000000001' and d.deleted_at is null) other_booking_docs""")[0]
-    check('files and contact details gone, other bookings untouched', (200, r), 200, ok=lambda b: (b['files_left'], b['contacts_left'], b['other_booking_docs']) == (0, 0, 4))
+    check('files and the whole booking gone, other bookings untouched', (200, r), 200, ok=lambda b: (b['files_left'], b['records_left'], b['other_booking_docs']) == (0, 0, 4))
 
     print('\n--- CORS and rate limits')
     def allowed(origin):

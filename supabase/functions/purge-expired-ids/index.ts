@@ -32,7 +32,7 @@ serve(z.object({}), async (_body, req) => {
   const recent = must(await db.from('id_documents').select('storage_path').gt('deleted_at', since).limit(1000))
   if (recent.length) must(await db.storage.from(BUCKET).remove(recent.map((d) => d.storage_path)))
 
-  const guestsScrubbed = must(await db.rpc('scrub_expired_personal_data', { p_today: today })
-    .then((r) => ({ data: { n: r.data as number }, error: r.error }))).n
-  return { filesDeleted, guestsScrubbed }
+  const { n: bookingsDeleted } = must(await db.rpc('delete_expired_bookings', { p_today: today })
+    .then((r) => ({ data: { n: r.data as number }, error: r.error })))
+  return { filesDeleted, bookingsDeleted }
 })

@@ -2,8 +2,8 @@ import { z } from '../_shared/deps.ts'
 import { HttpError, must, serve } from '../_shared/http.ts'
 import { clientIp, db, guestBooking, requiredSides } from '../_shared/server.ts'
 
-// Change this whenever the house rules or consent wording changes.
-const CONSENT_TEXT_VERSION = '2026-12-16'
+// Change this whenever the house rules, consent wording or privacy page changes.
+const CONSENT_TEXT_VERSION = '2026-12-16.2'
 
 const schema = z.object({
   rulesAccepted: z.literal(true, 'Tick the house rules box to continue.'),
