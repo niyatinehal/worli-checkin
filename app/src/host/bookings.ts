@@ -14,7 +14,7 @@ export type HostGuest = {
   phone: string | null
   id_documents: Document[]
 }
-export type Status = 'link_sent' | 'in_progress' | 'checked_in' | 'unmatched' | 'visa_check'
+export type Status = 'link_sent' | 'in_progress' | 'checked_in' | 'unmatched' | 'visa_check' | 'cancelled'
 export type HostBooking = {
   id: string
   confirmation_code: string
@@ -23,6 +23,7 @@ export type HostBooking = {
   check_in: string | null
   check_out: string | null
   adults: number | null
+  children: number | null
   status: Status
   arrival_window: string | null
   contact_phone: string | null
@@ -32,7 +33,7 @@ export type HostBooking = {
 
 export async function loadBookings(when: 'upcoming' | 'past'): Promise<HostBooking[]> {
   const today = todayIST()
-  const query = supabase.from('bookings').select(`id, confirmation_code, source, lead_last_name, check_in, check_out, adults, status,
+  const query = supabase.from('bookings').select(`id, confirmation_code, source, lead_last_name, check_in, check_out, adults, children, status,
     arrival_window, contact_phone, consents(signed_at),
     guests(id, full_name, is_lead, nationality, country, doc_type, phone, created_at, id_documents(id, side, doc_type, uploaded_at, deleted_at))`)
     .order('created_at', { referencedTable: 'guests' })
@@ -45,12 +46,27 @@ export async function loadBookings(when: 'upcoming' | 'past'): Promise<HostBooki
   return rows
 }
 
+export type ImportProblem = { id: string; subject: string; reason: string }
+
+/** Airbnb emails that couldn't be read and that nobody has dealt with yet. */
+export async function loadImportProblems(): Promise<ImportProblem[]> {
+  const { data, error } = await supabase.from('import_problems').select('id, subject, reason')
+    .is('dismissed_at', null).order('received_at', { ascending: false }).limit(20)
+  if (error) throw error
+  return data
+}
+
+export const guestCountText = (b: HostBooking) =>
+  !b.adults ? 'Not given yet'
+    : `${b.adults} adult${b.adults === 1 ? '' : 's'}${b.children ? `, ${b.children} child${b.children === 1 ? '' : 'ren'}` : ''}`
+
 export const statusLabels: Record<Status, [pill: string, label: string]> = {
   link_sent: ['p-mute', 'Not started'],
   in_progress: ['p-wait', 'In progress'],
   checked_in: ['p-ok', 'Checked in'],
   visa_check: ['p-bad', 'Visa check'],
   unmatched: ['p-bad', 'To confirm'],
+  cancelled: ['p-mute', 'Cancelled'],
 }
 
 const lead = (b: HostBooking) => b.guests.find((g) => g.is_lead)

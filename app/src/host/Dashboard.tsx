@@ -4,7 +4,7 @@ import { addDays, nightsBetween, todayIST } from '../lib/dates'
 import { docTypeLabel } from '../lib/idTypes'
 import { BookingForm } from './BookingForm'
 import {
-  checkinLink, guestName, idCount, loadBookings, pagesOf, phoneOf, reminderLink, statusLabels, stayText, type HostBooking, type HostGuest,
+  checkinLink, guestCountText, guestName, idCount, loadBookings, loadImportProblems, pagesOf, phoneOf, reminderLink, statusLabels, stayText, type HostBooking, type HostGuest, type ImportProblem,
 } from './bookings'
 import { IdViewer } from './IdViewer'
 import { supabase } from './supabase'
@@ -14,6 +14,7 @@ type Form = { booking: HostBooking | null }
 export function Dashboard({ email }: { email: string }) {
   const [when, setWhen] = useState<'upcoming' | 'past'>('upcoming')
   const [bookings, setBookings] = useState<HostBooking[]>()
+  const [problems, setProblems] = useState<ImportProblem[]>([])
   const [failed, setFailed] = useState(false)
   const [selectedId, setSelectedId] = useState<string>()
   const [form, setForm] = useState<Form | null>(null)
@@ -25,9 +26,10 @@ export function Dashboard({ email }: { email: string }) {
   const refresh = useCallback(async () => {
     const mine = ++request.current
     try {
-      const rows = await loadBookings(when)
+      const [rows, unread] = await Promise.all([loadBookings(when), loadImportProblems()])
       if (mine !== request.current) return // a newer request has taken over
       setBookings(rows)
+      setProblems(unread)
       setFailed(false)
     } catch {
       if (mine === request.current) setFailed(true)
@@ -62,7 +64,7 @@ export function Dashboard({ email }: { email: string }) {
   const count = (test: (b: HostBooking) => boolean) => bookings?.filter(test).length ?? 0
   const soon = addDays(todayIST(), 14)
   const stats: [number, string][] = [
-    [count((b) => !b.check_in || b.check_in <= soon), 'Bookings in the next 14 days'],
+    [count((b) => b.status !== 'cancelled' && (!b.check_in || b.check_in <= soon)), 'Bookings in the next 14 days'],
     [count((b) => b.status === 'checked_in' || b.status === 'visa_check'), 'Checked in online'],
     [count((b) => b.status === 'link_sent' || b.status === 'in_progress'), 'Waiting on the guest'],
     [count((b) => b.status === 'visa_check'), 'Visas to check'],
@@ -86,6 +88,12 @@ export function Dashboard({ email }: { email: string }) {
         <div className="note"><strong>{toConfirm === 1 ? '1 booking to confirm' : `${toConfirm} bookings to confirm`}</strong>
           <span>A guest started check-in with a code that isn't on your list. Open it, compare it with Airbnb, then confirm.</span></div>
       )}
+
+      {problems.map((p) => (
+        <div className="note" key={p.id}><strong>Couldn't read an Airbnb email</strong><span>{p.reason}</span><span className="hint">"{p.subject}"</span>
+          <button type="button" className="btn btn-line btn-sm" style={{ alignSelf: 'flex-start', marginTop: 6 }}
+            onClick={() => act(supabase.from('import_problems').update({ dismissed_at: new Date().toISOString() }).eq('id', p.id), 'Dismissed')}>Dismiss</button></div>
+      ))}
 
       <div className="tabs" role="group" aria-label="Which bookings">
         {(['upcoming', 'past'] as const).map((w) => (
@@ -154,7 +162,7 @@ function Details({ booking: b, onEdit, onView, act }: {
     </div>
     <dl className="dl">
       <dt>Stay</dt><dd>{stayText(b)}{b.check_in && b.check_out && ` · ${nightsText(b.check_in, b.check_out)}`}</dd>
-      <dt>Guests</dt><dd>{b.adults ? `${b.adults} adult${b.adults === 1 ? '' : 's'}` : 'Not given yet'}</dd>
+      <dt>Guests</dt><dd>{guestCountText(b)}</dd>
       <dt>Phone</dt><dd>{phoneOf(b) ?? 'Not given yet'}</dd>
       <dt>Arriving</dt><dd>{b.arrival_window ?? 'Not given yet'}</dd>
       <dt>Source</dt><dd>{b.source === 'airbnb' ? 'Airbnb' : 'Direct'}</dd>
@@ -188,12 +196,12 @@ function Details({ booking: b, onEdit, onView, act }: {
     <div className="row">
       {b.status === 'unmatched' && <button type="button" className="btn btn-primary btn-sm" onClick={onEdit}>Confirm booking</button>}
       {b.status === 'visa_check' && <button type="button" className="btn btn-primary btn-sm" onClick={() => act(supabase.rpc('mark_visas_checked', { p_booking_id: b.id }), 'Visas marked as checked')}>Mark visas checked</button>}
-      {!submitted && (reminder
+      {!submitted && b.status !== 'cancelled' && (reminder
         ? <a className={`btn btn-sm ${b.status === 'unmatched' ? 'btn-line' : 'btn-primary'}`} href={reminder} target="_blank" rel="noopener noreferrer">Send WhatsApp reminder</a>
         : <span className="hint">Add a phone number to send a WhatsApp reminder.</span>)}
-      {b.status !== 'unmatched' && <button type="button" className="btn btn-line btn-sm" onClick={onEdit}>Edit booking</button>}
+      {b.status !== 'unmatched' && b.status !== 'cancelled' && <button type="button" className="btn btn-line btn-sm" onClick={onEdit}>Edit booking</button>}
       <CopyButton text={checkinLink(b.confirmation_code)} label="Copy check-in link" />
-      {submitted && <button type="button" className="btn btn-line btn-sm" onClick={reopen}>Let guest redo check-in</button>}
+      {submitted && b.status !== 'cancelled' && <button type="button" className="btn btn-line btn-sm" onClick={reopen}>Let guest redo check-in</button>}
     </div>
   </>
 }

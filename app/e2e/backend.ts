@@ -42,6 +42,7 @@ export async function cleanUp() {
        delete from public.id_documents d using public.guests g, public.bookings b
          where d.guest_id = g.id and g.booking_id = b.id and b.confirmation_code like 'HMTESTE2E%';
        delete from public.bookings where confirmation_code like 'HMTESTE2E%';
+       delete from public.import_problems where message_id like 'e2e-%';
        delete from auth.users where email like 'e2e-%@example.com';
        delete from public.rate_limits`)
 }
@@ -111,4 +112,12 @@ export async function checkIn(code: string, lastName: string, guests: { fullName
     }
   }
   await call('submit-checkin', { rulesAccepted: true, dataConsent: true, signedName: guests[0].fullName }, token)
+}
+
+/** What the Gmail script sends after reading an email. */
+export async function importEmail(body: object, secret = env('supabase/functions/.env').IMPORT_SECRET) {
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/import-booking`, {
+    method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json', 'x-import-secret': secret },
+  })
+  return { status: res.status, ...((await res.json()) as { result?: string; error?: string }) }
 }
