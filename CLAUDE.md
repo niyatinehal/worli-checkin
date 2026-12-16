@@ -21,7 +21,10 @@ Work **phase by phase**. At the end of each phase: run the checks listed, summar
 - **Guest copy differs from the prototype** where it promised automatic WhatsApp messages, since there is no WhatsApp API. Foreign guests are also asked for their passport country.
 - `save-guests` accepts blank names as drafts so IDs can upload first; `submit-checkin` still requires every name.
 - **HEIC:** browsers that can't decode it upload the original, so the host's ID viewer (Phase 4) needs a download fallback.
-- **Phase 4 must handle** a host adding a code that already exists as `unmatched`, and let the host correct the last name on an unmatched booking.
+- **Dashboard extras beyond the spec:** edit a booking, see past stays, and "Let guest redo check-in" (needed because submitted check-ins are locked). `bookings.contact_phone` holds the host's number for a guest; Phase 5 must scrub it too.
+- **Hosts are invite-only:** public sign-up is off. A host needs a row in `auth.users` and a matching row in `hosts`.
+- **Sign-in email:** Supabase's built-in sender is for testing only. Set up custom SMTP before launch (Phase 6).
+- **Tests:** browser tests run on the local Supabase (`DOCKER_HOST=unix:///var/run/docker.sock npx supabase start`, ports 553xx), never the live project. If the start fails on a missing `postgrest` image, delete `supabase/.temp/rest-version`.
 
 ---
 
