@@ -1,0 +1,162 @@
+# Worli Cottage – Online Check-in (build spec)
+
+You are building the production version of a guest self check-in app for **Worli Cottage**, a 5-bedroom farmstay near Bangalore listed on Airbnb.
+`reference/prototype.html` is the approved clickable prototype: match its flow, copy, layout and visual style (colours, fonts, spacing). Open it and study it before writing code.
+
+Work **phase by phase**. At the end of each phase: run the checks listed, summarise what you did, and **stop for my review** before starting the next phase. Ask me whenever you need a credential, an account action, or a decision not covered here. Never invent secrets.
+
+---
+
+## 1. Stack (fixed – do not substitute)
+
+| Layer | Choice |
+|---|---|
+| Frontend | React + TypeScript + Vite (single-page app), React Router |
+| Styling | Plain CSS / CSS modules ported from the prototype (no UI framework) |
+| Hosting | **Cloudflare Pages** (deploy with `wrangler`) at `checkin.worlicottage.com` |
+| Database | **Supabase** Postgres – project in **Mumbai (ap-south-1)** |
+| Auth | Supabase Auth – email magic link, **hosts only**. Guests never log in. |
+| File storage | Supabase Storage – **private** bucket `guest-ids` |
+| Server logic | Supabase **Edge Functions** (Deno) for everything guests do |
+| Scheduled jobs | `pg_cron` + `pg_net` calling an Edge Function daily |
+| Package manager | npm |
+
+Tooling: `npx supabase` (Supabase CLI) and `npx wrangler` (Cloudflare). Keep the whole thing in one repo:
+
+```
+/app                 Vite React app
+/supabase
+  /migrations        SQL migrations (schema, RLS, cron)
+  /functions         Edge Functions
+/reference           prototype (do not edit)
+```
+
+---
+
+## 2. How the real flow works
+
+1. Guest books on Airbnb (or directly).
+2. Airbnb sends a **scheduled message** (set up manually by the host, not by this app) with the link `https://checkin.worlicottage.com`. The link is the same for everyone.
+3. Guest opens the link → **Find your booking** screen: enters their **Airbnb confirmation code** (e.g. `HMABC12345`) and **last name**.
+   - If the host has already added that booking → load it (dates, guest count).
+   - If not → let the guest continue anyway; the booking is created with status `unmatched` for the host to confirm. Ask for check-in/check-out dates and number of adults in that case.
+4. Guest completes the prototype's steps: **Your details → Guests & IDs → House rules (consent + typed signature) → Done**.
+5. Host signs in to `/host` (magic link) and sees the dashboard from the prototype: bookings list, status, IDs per guest, WhatsApp reminder button, Form C alert, copy link.
+6. WhatsApp reminders are **manual**: the button opens `https://wa.me/<phone>?text=<prefilled message>`. No WhatsApp API.
+7. ID files are **deleted automatically 6 months after check-out**.
+
+Booking statuses: `link_sent` → `in_progress` → `checked_in`; plus `unmatched` and `formc_due` / `formc_filed` for foreign guests (Form C must be filed with FRRO within 24 h of arrival).
+
+---
+
+## 3. Data model (Postgres)
+
+Create via migrations. Use `uuid` PKs (`gen_random_uuid()`), `timestamptz`, and `created_at`/`updated_at` on every table.
+
+- **hosts** – `id` (= `auth.users.id`), `name`, `email`, `role` (`owner` | `staff`)
+- **bookings** – `id`, `confirmation_code` (unique, uppercase), `source` (`airbnb` | `direct`), `lead_last_name`, `check_in` (date), `check_out` (date), `adults` (int), `status`, `arrival_window`, `purpose`, `coming_from`, `notes`
+- **guests** – `id`, `booking_id` → bookings, `full_name`, `is_lead` (bool), `nationality` (`indian` | `foreign`), `country`, `phone`, `email`, `home_address`
+- **id_documents** – `id`, `guest_id` → guests, `doc_type` (`masked_aadhaar` | `passport` | `driving_licence` | `voter_id` | `passport_visa` | `oci_passport`), `side` (`front` | `back` | `passport_page` | `visa_page`), `storage_path`, `uploaded_at`, `delete_after` (date = check_out + 6 months), `deleted_at`
+- **consents** – `id`, `booking_id`, `rules_accepted` (bool), `data_consent` (bool), `signed_name`, `signed_at`, `ip`, `user_agent`, `consent_text_version`
+- **form_c** – `id`, `booking_id`, `due_at`, `filed_at`, `filed_by` → hosts
+- **access_log** – `id`, `host_id`, `id_document_id`, `action` (`view`), `at`
+
+### Row Level Security (mandatory, on every table)
+- RLS **enabled on all tables**. The `anon` role gets **no** direct table access at all.
+- Authenticated users who exist in `hosts` can `select/insert/update` bookings, guests, form_c, consents; `select` id_documents.
+- Guests interact **only** through Edge Functions using the service-role key server-side. The service-role key must never reach the browser.
+
+### Storage
+- Bucket `guest-ids`, **private**, max 10 MB per file, allowed types `image/jpeg, image/png, image/heic, application/pdf`.
+- Path: `{booking_id}/{guest_id}/{side}-{uuid}.{ext}`.
+- Guests upload with **signed upload URLs** issued by an Edge Function.
+- Hosts view with **signed download URLs valid 5 minutes**, issued by an Edge Function that also writes to `access_log`.
+
+---
+
+## 4. Edge Functions
+
+All validate input (use `zod`), return JSON, set CORS for `https://checkin.worlicottage.com` and `http://localhost:5173`, and rate-limit by IP + confirmation code (simple table-based counter is fine: max 10 lookups / 10 min).
+
+| Function | Who calls | Does |
+|---|---|---|
+| `lookup-booking` | guest | Match `confirmation_code` + `lead_last_name` (case-insensitive). Returns a short-lived **guest session token** (signed JWT, 2 h, scoped to that booking_id) + booking summary. If no match, creates an `unmatched` booking and returns a token for it. |
+| `save-details` | guest (token) | Upserts lead guest details, arrival window, purpose, coming_from. |
+| `save-guests` | guest (token) | Upserts guest rows (names, nationality, doc types). |
+| `create-upload-url` | guest (token) | Returns a signed upload URL for one file; records the `id_documents` row with `delete_after`. |
+| `submit-checkin` | guest (token) | Validates every adult has a name + required pages, stores consent, sets status `checked_in`, creates `form_c` row (due = check-in date 13:00 + 24 h) if any foreign guest. |
+| `get-id-url` | host (auth) | Returns 5-minute signed download URL + logs access. |
+| `purge-expired-ids` | pg_cron daily 02:00 IST | Deletes storage objects where `delete_after < today`, sets `deleted_at`, removes personal fields older than 6 months after check-out except what the law needs. |
+
+---
+
+## 5. Frontend routes
+
+- `/` → Find your booking
+- `/checkin/*` → the 4 prototype steps + done (keep the progress bar and the per-step photo panel; photos in `/app/public/img/` – extract them from the prototype's data URIs)
+- `/host/login` → magic-link email form
+- `/host` → dashboard (protected): stats row, bookings table, detail panel, "Add booking" form (confirmation code, last name, dates, adults, source, phone), "Confirm" action for `unmatched` bookings
+- File inputs must keep `accept="image/*,application/pdf"` with **no `capture` attribute** so guests can choose camera **or** gallery/PDF. Hint text: "Take a photo or upload a file".
+- Compress images client-side to max 2000 px long edge before upload (browser-image-compression).
+- Mobile-first; test at 375 px width. Respect dark mode as the prototype does.
+
+---
+
+## 6. Environment & secrets
+
+`.env.example` (commit) and `.env.local` (git-ignored):
+```
+VITE_SUPABASE_URL=
+VITE_SUPABASE_ANON_KEY=
+VITE_SITE_URL=https://checkin.worlicottage.com
+```
+Edge Function secrets (set with `npx supabase secrets set`, never committed): `SERVICE_ROLE_KEY`, `GUEST_TOKEN_SECRET`, `SITE_URL`.
+Cloudflare Pages env vars: the three `VITE_` values.
+
+Never commit real keys, real guest data, or real ID images. Use only fake test data (e.g. "Test Guest", confirmation code `HMTEST0001`).
+
+---
+
+## 7. Phases
+
+**Phase 0 – Setup (ask me for accounts)**
+- `git init`, scaffold Vite React TS app in `/app`, `npx supabase init`.
+- Ask me to: create the Supabase project in **Mumbai**, give you the project ref, URL and anon key; run `npx supabase login` and `npx wrangler login` myself.
+- Check: `npm run dev` serves a blank app; `npx supabase link` works.
+
+**Phase 1 – Database & security**
+- Migrations for all tables, RLS policies, storage bucket + policies, `pg_cron`/`pg_net` extensions.
+- Seed file with 3 fake bookings (one Indian group, one foreign couple, one not started).
+- Check: `npx supabase db push`; write SQL tests (or a script) proving the anon key cannot read any table or file.
+
+**Phase 2 – Edge Functions**
+- All functions in section 4, with zod validation and rate limiting.
+- Check: deploy with `npx supabase functions deploy`; curl each function with good and bad input and show me the results.
+
+**Phase 3 – Guest flow**
+- Port the prototype's guest screens to React, wired to the functions. Real uploads with progress, retry and validation messages from the prototype.
+- Check: complete a full check-in locally on a 375 px viewport (Playwright), including a foreign guest; confirm files land in the private bucket.
+
+**Phase 4 – Host dashboard**
+- Magic-link login, dashboard from the prototype, add/confirm bookings, view IDs (signed URL), WhatsApp `wa.me` reminder, mark Form C filed, copy link.
+- Check: Playwright test of login (use Supabase local inbucket for the email), viewing an ID, and that a non-host account sees nothing.
+
+**Phase 5 – Retention & privacy**
+- `purge-expired-ids` + cron schedule; privacy notice page linked from the consent box (content from the prototype's "How we handle your data").
+- Check: set a test document's `delete_after` to yesterday, run the function, show the file is gone.
+
+**Phase 6 – Deploy**
+- `npx wrangler pages project create worli-checkin`, build and `npx wrangler pages deploy app/dist`.
+- SPA fallback (`_redirects`: `/* /index.html 200`) and security headers (`_headers`: CSP, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, HSTS).
+- Tell me the exact DNS record to add for `checkin.worlicottage.com` and the Supabase Auth redirect URL to whitelist.
+- Check: production URL loads on mobile; full check-in works end to end with test data.
+
+---
+
+## 8. Rules
+
+- Ask before: deleting data, changing the stack, adding paid services, or anything touching real guest data.
+- Keep commits small, one per meaningful step, with clear messages.
+- Accessibility: labels on every input, visible focus, works with keyboard, 4.5:1 contrast.
+- No analytics, trackers or third-party scripts.
+- Write a `README.md` at the end: setup, env vars, deploy, and how the host adds a booking.
