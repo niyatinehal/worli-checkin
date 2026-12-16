@@ -1,0 +1,84 @@
+-- Proves who can read and write what. Any failure raises an error; everything is rolled back.
+-- Run: npx supabase db query --remote --yes -f supabase/tests/access_test.sql
+begin;
+
+insert into auth.users (id, email) values
+  ('00000000-0000-4000-9000-000000000001', 'host@example.com'),
+  ('00000000-0000-4000-9000-000000000002', 'stranger@example.com');
+insert into public.hosts (id, name, email, role)
+values ('00000000-0000-4000-9000-000000000001', 'Test Host', 'host@example.com', 'owner');
+insert into storage.objects (bucket_id, name) values ('guest-ids', 'test/secret.jpg');
+
+do $$
+declare
+  t text; n int; who text; blocked boolean; off text;
+  tables text[] := array['hosts','bookings','guests','id_documents','consents','visa_checks','access_log'];
+begin
+  -- The fixtures exist, so the zero counts below mean "hidden", not "empty".
+  if (select count(*) from public.bookings where confirmation_code like 'HMTEST%') < 3 then raise exception 'seed missing'; end if;
+
+  select string_agg(relname, ', ') into off from pg_class
+  where relnamespace = 'public'::regnamespace and relkind in ('r','p') and not relrowsecurity;
+  if off is not null then raise exception 'RLS is off on: %', off; end if;
+  if (select public from storage.buckets where id = 'guest-ids') then raise exception 'bucket is public'; end if;
+
+  -- anon: every verb refused on every table
+  foreach t in array tables loop
+    if has_table_privilege('anon', 'public.'||t, 'select,insert,update,delete,truncate') then
+      raise exception 'anon has a grant on %', t; end if;
+  end loop;
+
+  foreach who in array array['anon','stranger','host'] loop
+    perform set_config('request.jwt.claims', case who
+      when 'anon' then '{"role":"anon"}'
+      when 'stranger' then '{"role":"authenticated","sub":"00000000-0000-4000-9000-000000000002"}'
+      else '{"role":"authenticated","sub":"00000000-0000-4000-9000-000000000001"}' end, true);
+    execute 'set local role ' || case who when 'anon' then 'anon' else 'authenticated' end;
+
+    foreach t in array tables loop
+      blocked := false; n := 0;
+      begin execute format('select count(*) from public.%I', t) into n;
+      exception when insufficient_privilege then blocked := true; end;
+      if who = 'anon' and not blocked then raise exception 'anon can query %', t; end if;
+      if who = 'stranger' and n > 0 then raise exception 'non-host sees % rows in %', n, t; end if;
+      if t = 'access_log' and not blocked then raise exception '% can query access_log', who; end if;
+      if who = 'host' and t <> 'access_log' and n = 0 then raise exception 'host cannot read %', t; end if;
+    end loop;
+
+    select count(*) into n from storage.objects where bucket_id = 'guest-ids';
+    if n > 0 then raise exception '% can see files directly', who; end if;
+
+    blocked := false;
+    begin insert into storage.objects (bucket_id, name) values ('guest-ids', 'test/x.jpg');
+    exception when insufficient_privilege then blocked := true; end;
+    if not blocked then raise exception '% can add files directly', who; end if;
+
+    blocked := false;
+    begin insert into public.bookings (confirmation_code, lead_last_name, check_in, check_out, adults)
+      values ('HMTESTRLS', 'X', '2030-01-01', '2030-01-02', 1);
+    exception when insufficient_privilege then blocked := true; end;
+    if blocked <> (who <> 'host') then raise exception '% booking insert wrong', who; end if;
+
+    -- Nobody signed in can promote themselves to host.
+    blocked := false;
+    begin insert into public.hosts (id, name, email) values ('00000000-0000-4000-9000-000000000002', 'X', 'x@example.com');
+    exception when insufficient_privilege then blocked := true; end;
+    if not blocked then raise exception '% can add hosts', who; end if;
+
+    n := 0;
+    begin update public.bookings set notes = 'x' where confirmation_code = 'HMTEST0001'; get diagnostics n = row_count;
+    exception when insufficient_privilege then null; end;
+    if (n = 1) <> (who = 'host') then raise exception '% booking update wrong', who; end if;
+
+    reset role;
+  end loop;
+
+  -- Retention date is right, and follows a changed check-out.
+  update public.bookings set check_in = '2030-08-29', check_out = '2030-08-31' where confirmation_code = 'HMTEST0001';
+  select count(*) into n from public.id_documents d join public.guests g on g.id = d.guest_id
+  where g.booking_id = '00000000-0000-4000-8000-000000000001' and d.delete_after = '2031-02-28';
+  if n <> 4 then raise exception 'delete_after did not follow check_out'; end if;
+end $$;
+
+rollback;
+select 'all access tests passed' as result;
