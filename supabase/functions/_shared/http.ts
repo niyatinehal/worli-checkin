@@ -7,7 +7,12 @@ export class HttpError extends Error {
   }
 }
 
-const allowedOrigins = [Deno.env.get('SITE_URL') ?? 'https://checkin.worlicottage.com', 'http://localhost:5173']
+// Guest site, host site, and local dev.
+const allowedOrigins = [
+  Deno.env.get('SITE_URL') ?? 'https://checkin.worlicottage.com',
+  Deno.env.get('HOST_SITE_URL') ?? 'https://host.worlicottage.com',
+  'http://localhost:5173',
+]
 
 function headers(req: Request): Record<string, string> {
   const origin = req.headers.get('origin') ?? ''

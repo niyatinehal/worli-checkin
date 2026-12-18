@@ -27,6 +27,7 @@ Work **phase by phase**. At the end of each phase: run the checks listed, summar
 - **Airbnb policy (reservations from 2026-11-20, help article 4169):** hosts may not collect contact details or keep ID copies, or require registration on another site, unless the law requires it and the listing's additional rules say so. Do not send the link to real Airbnb guests until the legal position is confirmed.
 - **Hosts are invite-only:** public sign-up is off. A host needs a row in `auth.users` and a matching row in `hosts`.
 - **Sign-in email:** Supabase's built-in sender is for testing only. Set up custom SMTP before launch (Phase 6).
+- **Two sites (decided 2026-12-18):** guests use `checkin.worlicottage.com` (Pages project `worli-checkin`, `npm run build:guest` → `app/dist/guest`); hosts use `host.worlicottage.com` (Pages project `worli-host`, `npm run build:host` → `app/dist/host`), where `/` opens `/host`. Each build leaves out the other site's code. Local dev and tests still serve both. The functions accept both origins (`SITE_URL`, `HOST_SITE_URL`); Supabase Auth's site URL and redirect are `https://host.worlicottage.com/host`.
 - **Tests:** browser tests run on the local Supabase (`DOCKER_HOST=unix:///var/run/docker.sock npx supabase start`, ports 553xx), never the live project. If the start fails on a missing `postgrest` image, delete `supabase/.temp/rest-version`.
 
 ---
