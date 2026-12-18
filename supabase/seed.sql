@@ -1,8 +1,8 @@
 -- Fake data only. Safe to run twice.
-insert into public.bookings (id, confirmation_code, source, lead_last_name, check_in, check_out, adults, status, arrival_window, purpose, coming_from) values
-  ('00000000-0000-4000-8000-000000000001', 'HMTEST0001', 'airbnb', 'Guest',  current_date + 3,  current_date + 6,  2, 'checked_in', '3–5 PM', 'Holiday', 'Mumbai'),
-  ('00000000-0000-4000-8000-000000000002', 'HMTEST0002', 'airbnb', 'Sample', current_date + 7,  current_date + 9,  2, 'visa_check', '5–7 PM', 'Holiday', 'Berlin'),
-  ('00000000-0000-4000-8000-000000000003', 'HMTEST0003', 'direct', 'Demo',   current_date + 10, current_date + 12, 3, 'link_sent',  null, null, null)
+insert into public.bookings (id, confirmation_code, source, lead_name, check_in, check_out, adults, status, arrival_window, purpose, coming_from) values
+  ('00000000-0000-4000-8000-000000000001', 'HMTEST0001', 'airbnb', 'Test Guest',    current_date + 3,  current_date + 6,  2, 'checked_in', '3–5 PM', 'Holiday', 'Mumbai'),
+  ('00000000-0000-4000-8000-000000000002', 'HMTEST0002', 'airbnb', 'Thomas Sample', current_date + 7,  current_date + 9,  2, 'visa_check', '5–7 PM', 'Holiday', 'Berlin'),
+  ('00000000-0000-4000-8000-000000000003', 'HMTEST0003', 'direct', 'Demo Guest',    current_date + 10, current_date + 12, 3, 'link_sent',  null, null, null)
 on conflict do nothing;
 
 insert into public.guests (id, booking_id, full_name, is_lead, nationality, country, doc_type, phone, email, home_address) values

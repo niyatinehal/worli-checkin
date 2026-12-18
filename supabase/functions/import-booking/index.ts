@@ -6,7 +6,7 @@ import { db, sameSecret } from '../_shared/server.ts'
 const email = { messageId: z.string().min(1).max(100), subject: z.string().max(300), receivedAt: z.iso.datetime() }
 const code = z.string().regex(/^[A-Z0-9-]{4,20}$/)
 const booking = {
-  lastName: z.string().trim().min(1).max(80).optional(),
+  fullName: z.string().trim().min(1).max(120).optional(),
   checkIn: z.iso.date().optional(),
   checkOut: z.iso.date().optional(),
   adults: z.number().int().min(1).max(30).optional(),
@@ -34,7 +34,7 @@ serve(schema, async (body, req) => {
 
   const b: Partial<z.infer<z.ZodObject<typeof booking>>> = body.kind === 'cancelled' ? {} : body
   const { data: result, error } = await db.rpc('import_booking', {
-    p_kind: body.kind, p_code: body.code, p_last_name: b.lastName ?? null, p_check_in: b.checkIn ?? null,
+    p_kind: body.kind, p_code: body.code, p_name: b.fullName ?? null, p_check_in: b.checkIn ?? null,
     p_check_out: b.checkOut ?? null, p_adults: b.adults ?? null, p_children: b.children ?? null,
   })
   // 23514: dates that can't be right, such as check-out before check-in.

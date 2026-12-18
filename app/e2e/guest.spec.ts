@@ -6,8 +6,8 @@ const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().s
 
 test.beforeAll(async () => {
   await cleanUp()
-  sql(`insert into public.bookings (confirmation_code, lead_last_name, check_in, check_out, adults) values
-    ('HMTESTE2E1', 'Guest', '${day(4)}', '${day(7)}', 2), ('HMTESTE2E3', 'Guest', '${day(4)}', '${day(5)}', 1)`)
+  sql(`insert into public.bookings (confirmation_code, lead_name, check_in, check_out, adults) values
+    ('HMTESTE2E1', 'Test Guest', '${day(4)}', '${day(7)}', 2), ('HMTESTE2E3', 'Test Guest', '${day(4)}', '${day(5)}', 1)`)
 })
 test.afterAll(cleanUp)
 
@@ -22,10 +22,10 @@ async function photo(page: Page, name: string, width = 3000, height = 2250) {
   return { name, mimeType: 'image/jpeg', buffer: Buffer.from(base64, 'base64') }
 }
 
-async function find(page: Page, code: string, lastName: string) {
+async function find(page: Page, code: string, fullName: string) {
   await page.goto('/')
   await page.getByLabel('Confirmation code').fill(code)
-  await page.getByLabel('Last name').fill(lastName)
+  await page.getByLabel('Full name').fill(fullName)
   await page.getByRole('button', { name: 'Find my booking' }).click()
 }
 
@@ -52,14 +52,16 @@ test('full check-in with an Indian and a foreign guest', async ({ page }) => {
 
   await page.goto('/')
   await inspect(page, '0-find')
-  await find(page, 'hmteste2e1', 'guest')
+  await find(page, 'hmteste2e1', 'test guest')
   await expect(page.getByText('2 adults')).toBeVisible()
   await inspect(page, '1-welcome')
   await next(page, 'Start check-in')
 
   await next(page)
   await expect(page.getByText('Enter a valid email.')).toBeVisible()
-  await expect(page.getByLabel('Full name, as on your ID')).toBeFocused()
+  // The name typed on the first screen is already filled in.
+  await expect(page.getByLabel('Full name, as on your ID')).toHaveValue('test guest')
+  await expect(page.getByLabel('WhatsApp number')).toBeFocused()
   await inspect(page, '2-details-errors')
   await fillDetails(page)
   await inspect(page, '2-details')
@@ -186,7 +188,8 @@ test('the link in the Airbnb message fills in the code', async ({ page }) => {
   await expect(page.getByLabel('Confirmation code')).toHaveValue('')
   await page.goto('/?code=HMTESTE2E3')
   await expect(page.getByLabel('Confirmation code')).toHaveValue('HMTESTE2E3')
-  await page.getByLabel('Last name').fill('Guest')
+  // Capitals and extra spaces don't matter.
+  await page.getByLabel('Full name').fill('  test   GUEST ')
   await page.getByRole('button', { name: 'Find my booking' }).click()
   await expect(page.getByText('1 adult')).toBeVisible()
 })
@@ -195,11 +198,14 @@ test('wrong name, skipping ahead, and an expired session', async ({ page }) => {
   await page.goto('/checkin/rules')
   await expect(page.getByRole('heading', { name: 'Find your booking' })).toBeVisible()
   await next(page, 'Find my booking')
-  await expect(page.getByText('Enter your last name.')).toBeVisible()
-  await find(page, 'HMTESTE2E3', 'Wrong')
+  await expect(page.getByText('Enter your full name.')).toBeVisible()
+  await find(page, 'HMTESTE2E3', 'Wrong Guest')
+  await expect(page.getByRole('alert')).toContainText("We couldn't match those details")
+  // The last name alone isn't enough any more.
+  await find(page, 'HMTESTE2E3', 'Guest')
   await expect(page.getByRole('alert')).toContainText("We couldn't match those details")
 
-  await find(page, 'HMTESTE2E3', 'Guest')
+  await find(page, 'HMTESTE2E3', 'Test Guest')
   await expect(page.getByText('1 adult')).toBeVisible()
   await page.goto('/checkin/rules')
   await expect(page).toHaveURL(/\/checkin\/welcome$/)
@@ -212,7 +218,7 @@ test('wrong name, skipping ahead, and an expired session', async ({ page }) => {
   await page.reload()
   await next(page)
   await expect(page.getByText('Your session has expired')).toBeVisible()
-  await page.getByLabel('Last name').fill('Guest')
+  await page.getByLabel('Full name').fill('Test Guest')
   await next(page, 'Find my booking')
   await next(page, 'Start check-in')
   await expect(page.getByLabel('Home address')).toHaveValue('1 Test Street, Mumbai')
