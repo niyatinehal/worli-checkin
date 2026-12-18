@@ -19,7 +19,7 @@ export type HostBooking = {
   id: string
   confirmation_code: string
   source: 'airbnb' | 'direct'
-  lead_last_name: string
+  lead_name: string
   check_in: string | null
   check_out: string | null
   adults: number | null
@@ -33,7 +33,7 @@ export type HostBooking = {
 
 export async function loadBookings(when: 'upcoming' | 'past'): Promise<HostBooking[]> {
   const today = todayIST()
-  const query = supabase.from('bookings').select(`id, confirmation_code, source, lead_last_name, check_in, check_out, adults, children, status,
+  const query = supabase.from('bookings').select(`id, confirmation_code, source, lead_name, check_in, check_out, adults, children, status,
     arrival_window, contact_phone, consents(signed_at),
     guests(id, full_name, is_lead, nationality, country, doc_type, phone, created_at, id_documents(id, side, doc_type, uploaded_at, deleted_at))`)
     .order('created_at', { referencedTable: 'guests' })
@@ -70,7 +70,7 @@ export const statusLabels: Record<Status, [pill: string, label: string]> = {
 }
 
 const lead = (b: HostBooking) => b.guests.find((g) => g.is_lead)
-export const guestName = (b: HostBooking) => lead(b)?.full_name || b.lead_last_name
+export const guestName = (b: HostBooking) => lead(b)?.full_name || b.lead_name
 export const phoneOf = (b: HostBooking) => lead(b)?.phone ?? b.contact_phone
 export const stayText = (b: HostBooking) => (b.check_in && b.check_out ? dateRange(b.check_in, b.check_out) : 'Dates not given')
 
@@ -87,7 +87,7 @@ export function cleanPhone(text: string): string | null {
   return full.length >= 8 && full.length <= 15 ? `+${full}` : null
 }
 
-/** With a code, the guest only has to enter their last name. */
+/** With a code, the guest only has to enter their full name. */
 export const checkinLink = (code: string) => `${import.meta.env.VITE_SITE_URL}/?code=${code}`
 
 export function reminderLink(b: HostBooking): string | null {

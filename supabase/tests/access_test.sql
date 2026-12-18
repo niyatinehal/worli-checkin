@@ -61,7 +61,7 @@ begin
     if not blocked then raise exception '% can add files directly', who; end if;
 
     blocked := false;
-    begin insert into public.bookings (confirmation_code, lead_last_name, check_in, check_out, adults)
+    begin insert into public.bookings (confirmation_code, lead_name, check_in, check_out, adults)
       values ('HMTESTRLS', 'X', '2030-01-01', '2030-01-02', 1);
     exception when insufficient_privilege then blocked := true; end;
     if blocked <> (who <> 'host') then raise exception '% booking insert wrong', who; end if;

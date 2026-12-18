@@ -33,15 +33,15 @@ export function sql<T = Record<string, unknown>>(query: string): T[] {
 /** Ages the test bookings so the real purge function deletes their files, then removes the rows. */
 export async function cleanUp() {
   sql(`update public.bookings set check_in = current_date - 202, check_out = current_date - 200
-       where confirmation_code like 'HMTESTE2E%'`)
+       where confirmation_code like 'HMTESTE2E%' or lead_name like 'E2E %'`)
   const res = await fetch(`${SUPABASE_URL}/functions/v1/purge-expired-ids`, {
     method: 'POST', headers: { 'x-cron-secret': env('supabase/functions/.env').CRON_SECRET }, body: '{}',
   })
   if (!res.ok) throw new Error(`purge failed: ${res.status}`)
   sql(`delete from public.access_log where host_id in (select id from auth.users where email like 'e2e-%@example.com');
        delete from public.id_documents d using public.guests g, public.bookings b
-         where d.guest_id = g.id and g.booking_id = b.id and b.confirmation_code like 'HMTESTE2E%';
-       delete from public.bookings where confirmation_code like 'HMTESTE2E%';
+         where d.guest_id = g.id and g.booking_id = b.id and (b.confirmation_code like 'HMTESTE2E%' or b.lead_name like 'E2E %');
+       delete from public.bookings where confirmation_code like 'HMTESTE2E%' or lead_name like 'E2E %';
        delete from public.import_problems where message_id like 'e2e-%';
        delete from auth.users where email like 'e2e-%@example.com';
        delete from public.rate_limits`)
@@ -88,9 +88,9 @@ async function call<T>(name: string, body: unknown, token?: string): Promise<T> 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
 
 /** A complete guest check-in through the real functions, as a phone would do it. */
-export async function checkIn(code: string, lastName: string, guests: { fullName: string; foreign?: boolean }[], stay?: object,
+export async function checkIn(code: string, fullName: string, guests: { fullName: string; foreign?: boolean }[], stay?: object,
   options: { details?: object; file?: (side: string) => { contentType: string; body: Buffer } } = {}) {
-  const { token } = await call<{ token: string }>('lookup-booking', { confirmationCode: code, lastName })
+  const { token } = await call<{ token: string }>('lookup-booking', { confirmationCode: code, fullName })
   await call('save-details', {
     fullName: guests[0].fullName, phone: '+910000000001', email: 'guest@example.com', homeAddress: '1 Test Street',
     arrivalWindow: '5–7 PM', purpose: 'Holiday', comingFrom: '', stay, ...options.details,

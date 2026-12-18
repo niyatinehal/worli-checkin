@@ -4,30 +4,27 @@ import { clientIp, createGuestToken, db, isSubmitted, rateLimit, todayIST } from
 
 const schema = z.object({
   confirmationCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{4,20}$/, 'Check the confirmation code.'),
-  lastName: z.string().trim().min(1, 'Enter your last name.').max(80),
+  fullName: z.string().trim().min(1, 'Enter your full name.').max(120).transform((s) => s.replace(/\s+/g, ' ')),
 })
 
-const fold = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').trim().replace(/\s+/g, ' ').toLowerCase()
+const fold = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').replace(/\./g, ' ').trim().replace(/\s+/g, ' ').toLowerCase()
 
-/** "Mehta" also matches "Kumari Mehta", either way round: Airbnb's split of a name can differ from the guest's. */
-function sameLastName(a: string, b: string): boolean {
-  const [x, y] = [fold(a), fold(b)]
-  return x === y || x.endsWith(` ${y}`) || y.endsWith(` ${x}`)
-}
+/** The full name must match word for word; capitals, spacing, dots and accents don't count. */
+const sameName = (a: string, b: string) => fold(a) === fold(b)
 
-serve(schema, async ({ confirmationCode, lastName }, req) => {
+serve(schema, async ({ confirmationCode, fullName }, req) => {
   const ip = clientIp(req)
   await rateLimit(['lookup', ip, confirmationCode], 10)
   // Also per IP alone, or one machine could try endless different codes.
   await rateLimit(['lookup', ip], 30)
 
   let booking = must(await db.from('bookings')
-    .select('id, source, lead_last_name, check_in, check_out, adults, status, consents(id)')
+    .select('id, source, lead_name, check_in, check_out, adults, status, consents(id)')
     .eq('confirmation_code', confirmationCode).maybeSingle())
 
   if (booking) {
-    if (!sameLastName(booking.lead_last_name, lastName)) {
-      throw new HttpError(404, 'no_match', "We couldn't match those details. Check the code and last name.")
+    if (!sameName(booking.lead_name, fullName)) {
+      throw new HttpError(404, 'no_match', "We couldn't match those details. Check the code, and enter the full name exactly as on the booking.")
     }
     if (booking.status === 'cancelled') throw new HttpError(410, 'cancelled', 'This booking has been cancelled.')
     if (booking.check_out && booking.check_out < todayIST()) {
@@ -36,8 +33,8 @@ serve(schema, async ({ confirmationCode, lastName }, req) => {
   } else {
     await rateLimit(['new-booking', ip], 5, 3600)
     booking = must(await db.from('bookings')
-      .insert({ confirmation_code: confirmationCode, lead_last_name: lastName, status: 'unmatched' })
-      .select('id, source, lead_last_name, check_in, check_out, adults, status, consents(id)').single())
+      .insert({ confirmation_code: confirmationCode, lead_name: fullName, status: 'unmatched' })
+      .select('id, source, lead_name, check_in, check_out, adults, status, consents(id)').single())
   }
 
   const submitted = isSubmitted(booking.status, booking.consents)

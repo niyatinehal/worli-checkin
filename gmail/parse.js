@@ -21,7 +21,8 @@ function parseAirbnbEmail(subject, text, receivedAt) {
   var found = { kind: kind, code: code };
   var name = subject.match(/(?:confirmed|updated|changed|altered)\s*[-–—:!.]+\s*(.+?)\s+(?:arrives|is arriving|arriving)\b/i);
   var words = name ? name[1].trim().split(/\s+/) : [];
-  if (words.length > 1) found.lastName = words.slice(1).join(' ');
+  // Only a full name will do: the guest has to type it exactly.
+  if (words.length > 1) found.fullName = words.join(' ');
 
   var checkIn = dateAfter(body, /check[\s-]?in/i, receivedAt);
   var checkOut = dateAfter(body, /check[\s-]?out/i, receivedAt);
@@ -43,7 +44,7 @@ function parseAirbnbEmail(subject, text, receivedAt) {
 
   if (kind === 'confirmed') {
     var missing = [];
-    if (!found.lastName) missing.push("the guest's last name");
+    if (!found.fullName) missing.push("the guest's full name");
     if (!found.checkIn) missing.push('the check-in date');
     if (!found.checkOut) missing.push('the check-out date');
     if (!found.adults) missing.push('the number of guests');

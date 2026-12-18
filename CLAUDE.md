@@ -12,7 +12,8 @@ Work **phase by phase**. At the end of each phase: run the checks listed, summar
 - **No Form C** (decided 2026-12-16). Wherever the spec says Form C, use a visa check instead: table `visa_checks` (`booking_id`, `checked_at`, `checked_by`) replaces `form_c`, status `visa_check` replaces `formc_due` / `formc_filed`, and the host action is "Mark visas checked", which sets the booking to `checked_in`. Take the visa wording from `reference/prototype-visa-check.html`; take everything else, including multiple guests per booking, from `reference/prototype.html`.
 - **API keys:** use Supabase's new publishable and secret keys; the legacy `anon` / `service_role` keys are being retired in early 2027. Env variable names stay as in section 6.
 - `guests.doc_type` stores the chosen ID type before any upload.
-- **Wrong last name on a known code** returns "We couldn't match those details"; only a new code creates an `unmatched` booking.
+- **Full name, exact match (decided 2026-12-18):** host and guest both enter the lead guest's full name (`bookings.lead_name`, was `lead_last_name`). It must match word for word, ignoring capitals, spacing, dots and accents. A wrong name on a known code returns "We couldn't match those details"; only a new code creates an `unmatched` booking. The Airbnb import sends `fullName`.
+- **Direct bookings get a code (decided 2026-12-18):** a direct booking added without a code gets `WC` + 8 characters from the database; the host sends the link with `?code=` so the guest only types their name.
 - **Unmatched bookings stay `unmatched` after the guest submits.** A `consents` row means the guest has finished. The host's "Confirm" must then set `visa_check` (an open `visa_checks` row exists), `checked_in` (submitted) or `in_progress`.
 - **Submitted check-ins are locked** for the guest. Changes go through the host.
 - **Uploads take two calls** to `create-upload-url`: get the URL, then `confirmDocumentId` once the file is up.
@@ -27,6 +28,7 @@ Work **phase by phase**. At the end of each phase: run the checks listed, summar
 - **Airbnb policy (reservations from 2026-11-20, help article 4169):** hosts may not collect contact details or keep ID copies, or require registration on another site, unless the law requires it and the listing's additional rules say so. Do not send the link to real Airbnb guests until the legal position is confirmed.
 - **Hosts are invite-only:** public sign-up is off. A host needs a row in `auth.users` and a matching row in `hosts`.
 - **Sign-in email:** Supabase's built-in sender is for testing only. Set up custom SMTP before launch (Phase 6).
+- **Two sites (decided 2026-12-18):** guests use `checkin.worlicottage.com` (Pages project `worli-checkin`, `npm run build:guest` → `app/dist/guest`); hosts use `host.worlicottage.com` (Pages project `worli-host`, `npm run build:host` → `app/dist/host`), where `/` opens `/host`. Each build leaves out the other site's code. Local dev and tests still serve both. The functions accept both origins (`SITE_URL`, `HOST_SITE_URL`); Supabase Auth's site URL and redirect are `https://host.worlicottage.com/host`.
 - **Tests:** browser tests run on the local Supabase (`DOCKER_HOST=unix:///var/run/docker.sock npx supabase start`, ports 553xx), never the live project. If the start fails on a missing `postgrest` image, delete `supabase/.temp/rest-version`.
 
 ---

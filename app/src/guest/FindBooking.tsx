@@ -7,7 +7,7 @@ import { Shell } from './Shell'
 
 const CODE = /^[A-Z0-9-]{4,20}$/
 
-/** The Airbnb message links to /?code=HM..., so guests needn't type it. */
+/** The link we send (Airbnb message or WhatsApp) is /?code=..., so guests needn't type it. */
 function codeFromLink(search: string): string {
   const code = (new URLSearchParams(search).get('code') ?? '').replace(/\s/g, '').toUpperCase()
   return CODE.test(code) ? code : ''
@@ -20,8 +20,8 @@ export function FindBooking() {
   const notice = (location.state as { message?: string } | null)?.message
   const linkCode = codeFromLink(location.search)
   const [code, setCode] = useState(linkCode || (session?.booking.confirmationCode ?? ''))
-  const [lastName, setLastName] = useState('')
-  const [errors, setErrors] = useState<{ code?: string; lastName?: string; form?: string }>({})
+  const [fullName, setFullName] = useState('')
+  const [errors, setErrors] = useState<{ code?: string; fullName?: string; form?: string }>({})
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -33,21 +33,21 @@ export function FindBooking() {
     const confirmationCode = code.replace(/\s/g, '').toUpperCase()
     const found: typeof errors = {}
     if (!CODE.test(confirmationCode)) found.code = 'Enter the code from your booking, e.g. HMABC12345.'
-    if (!lastName.trim()) found.lastName = 'Enter your last name.'
+    if (!fullName.trim()) found.fullName = 'Enter your full name.'
     setErrors(found)
-    if (found.code || found.lastName) {
-      document.getElementById(found.code ? 'code' : 'last-name')?.focus()
+    if (found.code || found.fullName) {
+      document.getElementById(found.code ? 'code' : 'full-name')?.focus()
       return
     }
     setBusy(true)
     try {
       const { token, booking } = await withRetry(() =>
-        callFunction<{ token: string | null; booking: Booking }>('lookup-booking', { confirmationCode, lastName }))
+        callFunction<{ token: string | null; booking: Booking }>('lookup-booking', { confirmationCode, fullName: fullName.trim() }))
       // Same booking again, say after the session expired: keep what was typed.
       const resume = session && !booking.submitted && session.booking.confirmationCode === confirmationCode
       set(resume
         ? { ...session, token, booking: { ...booking, adults: booking.adults ?? session.booking.adults } }
-        : { token, booking, details: emptyDetails, guests: [], reached: 0 })
+        : { token, booking, details: { ...emptyDetails, fullName: fullName.trim().replace(/\s+/g, ' ') }, guests: [], reached: 0 })
       navigate(booking.submitted ? '/checkin/done' : '/checkin/welcome')
     } catch (err) {
       setErrors({ form: messageOf(err) })
@@ -64,12 +64,12 @@ export function FindBooking() {
       </div>
       {notice && <div className="note" role="status"><span>{notice}</span></div>}
       <form onSubmit={submit} noValidate>
-        <Field id="code" label="Confirmation code" error={errors.code} hint={linkCode && code === linkCode ? 'Filled in from your link.' : 'On Airbnb, open Trips and choose your stay to see it. It starts with HM.'}>
+        <Field id="code" label="Confirmation code" error={errors.code} hint={linkCode && code === linkCode ? 'Filled in from your link.' : 'On Airbnb, open Trips and choose your stay to see it. It starts with HM. Booked directly with us? Open the link we sent you.'}>
           <input type="text" className="mono" value={code} onChange={(e) => setCode(e.target.value)} placeholder="HMABC12345"
             autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} maxLength={24} />
         </Field>
-        <Field id="last-name" label="Last name" error={errors.lastName} hint="Of the person who made the booking.">
-          <input type="text" value={lastName} onChange={(e) => setLastName(e.target.value)} autoComplete="family-name" maxLength={80} />
+        <Field id="full-name" label="Full name" error={errors.fullName} hint="Of the person who made the booking, exactly as on the booking.">
+          <input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} autoComplete="name" maxLength={120} />
         </Field>
         {errors.form && <p className="err" role="alert">{errors.form}</p>}
         <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Looking…' : 'Find my booking'}</button>
